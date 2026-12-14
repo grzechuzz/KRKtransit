@@ -85,7 +85,7 @@ public final class ProcessObservationBatch {
     }
 
     private WorkingState prepareSource(SourceBatch batch, Map<EventKey, SavedStop> restored) {
-        var working = new WorkingState(state, batch.source(), inactivity);
+        var working = new WorkingState(state, events, batch.source(), inactivity);
         restoreSavedStops(batch, working, restored);
         processor.process(batch, working);
         return working;

@@ -35,4 +35,5 @@ message TripSnapshot {
 message SavedSnapshot {
   int32 delay_seconds = 1;
   google.protobuf.Timestamp event_time = 2;
+  optional int32 detection_method = 3;
 }

@@ -15,6 +15,7 @@ import pl.krktransit.stopevents.application.port.StateIntegrityFailure;
 import pl.krktransit.stopevents.application.port.StopEventStore;
 import pl.krktransit.stopevents.application.port.StorageFailure;
 import pl.krktransit.stopevents.application.port.StoredStopConflict;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.event.StopEvent;
 import pl.krktransit.stopevents.domain.state.SavedStop;
@@ -26,15 +27,31 @@ public final class JdbcStopEventStore implements StopEventStore {
              stop_desc, direction_id, headsign, planned_time, event_time, vehicle_id, license_plate,
              detection_method, is_estimated, static_hash, max_stop_sequence)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (trip_id, service_date, stop_sequence) DO NOTHING
-            RETURNING delay_seconds, event_time
+            ON CONFLICT (trip_id, service_date, stop_sequence) DO UPDATE SET
+                stop_id = EXCLUDED.stop_id,
+                line_number = EXCLUDED.line_number,
+                stop_name = EXCLUDED.stop_name,
+                stop_desc = EXCLUDED.stop_desc,
+                direction_id = EXCLUDED.direction_id,
+                headsign = EXCLUDED.headsign,
+                planned_time = EXCLUDED.planned_time,
+                event_time = EXCLUDED.event_time,
+                vehicle_id = EXCLUDED.vehicle_id,
+                license_plate = EXCLUDED.license_plate,
+                detection_method = EXCLUDED.detection_method,
+                is_estimated = EXCLUDED.is_estimated,
+                static_hash = EXCLUDED.static_hash,
+                max_stop_sequence = EXCLUDED.max_stop_sequence,
+                created_at = clock_timestamp()
+            WHERE events.detection_method = 2 AND EXCLUDED.detection_method = 1
+            RETURNING delay_seconds, event_time, detection_method
             """;
     private static final String EXISTING = """
-            SELECT delay_seconds, event_time FROM stop_events.events
+            SELECT delay_seconds, event_time, detection_method FROM stop_events.events
             WHERE trip_id = ? AND service_date = ? AND stop_sequence = ?
             """;
     private static final String RECOVERY = """
-            SELECT trip_id, service_date, stop_sequence, delay_seconds, event_time
+            SELECT trip_id, service_date, stop_sequence, delay_seconds, event_time, detection_method
             FROM stop_events.events WHERE trip_id = ANY (?) AND service_date >= ?
             """;
     private final DataSource source;
@@ -111,7 +128,8 @@ public final class JdbcStopEventStore implements StopEventStore {
     }
 
     private SavedStop savedStop(ResultSet row) throws SQLException {
-        return new SavedStop(row.getInt("delay_seconds"), row.getObject("event_time", OffsetDateTime.class).toInstant());
+        return new SavedStop(row.getInt("delay_seconds"), row.getObject("event_time", OffsetDateTime.class).toInstant(),
+                DetectionMethod.fromCode(row.getInt("detection_method")));
     }
 
     private void bind(PreparedStatement statement, StopEvent event) throws SQLException {

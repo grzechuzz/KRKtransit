@@ -10,7 +10,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import pl.krktransit.stopevents.application.port.*;
 import pl.krktransit.stopevents.application.processing.*;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.EventKey;
+import pl.krktransit.stopevents.domain.event.StopEvent;
 import pl.krktransit.stopevents.domain.observation.*;
 import pl.krktransit.stopevents.domain.source.SourceId;
 import pl.krktransit.stopevents.domain.state.*;
@@ -63,7 +65,12 @@ class ProcessObservationBatchTest {
     @Test
     void differingConflictRollsBackAndRevalidatesTheFollowingVpFromFreshState() {
         process.process(List.of(batch(vp(1, 1, 0))));
-        events.rows.put(new EventKey(TRIP, DATE, 2), event(2, 600, BASE.plusSeconds(60)));
+        var existing = event(2, 600, BASE.plusSeconds(60));
+        events.rows.put(existing.key(), new StopEvent(existing.source(), existing.tripId(), existing.serviceDate(),
+                existing.sequence(), existing.stopId(), existing.lineNumber(), existing.stopName(), existing.stopDescription(),
+                existing.directionId(), existing.headsign(), existing.plannedTime(), existing.eventTime(),
+                existing.delaySeconds(), existing.vehicleId(), existing.licensePlate(), DetectionMethod.STOPPED_AT,
+                false, existing.staticHash(), existing.maxSequence()));
         process.process(List.of(batch(vp(2, 1, 60), vp(3, 1, 120))));
         assertThat(events.rolledBack).isEqualTo(1);
         assertThat(events.rows).doesNotContainKey(new EventKey(TRIP, DATE, 3));

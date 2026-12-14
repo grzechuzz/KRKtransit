@@ -12,6 +12,7 @@ import org.junit.jupiter.api.*;
 import org.testcontainers.junit.jupiter.*;
 import pl.krktransit.stopevents.application.port.*;
 import pl.krktransit.stopevents.application.processing.StateChanges;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.state.*;
 import pl.krktransit.stopevents.support.OwnedRedis;
@@ -43,7 +44,7 @@ class RedisDetectorStateStoreIT {
         assertThat(store.vehicle(new VehicleKey(SOURCE, "KR123"))).isEqualTo(previous(2));
         assertThat(store.forecasts(key)).isEqualTo(forecasts());
         assertThat(store.cursors(Set.of(SOURCE))).containsEntry(SOURCE, "1-0");
-        assertThat(store.savedStops(key, DATE)).containsEntry(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE));
+        assertThat(store.savedStops(key, DATE)).containsEntry(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE, DetectionMethod.SEQ_JUMP));
     }
 
     @Test
@@ -89,6 +90,6 @@ class RedisDetectorStateStoreIT {
     private StateChanges changes(String cursor) {
         return new StateChanges(Map.of(new VehicleKey(SOURCE, "KR123"), previous(2)), Set.of(),
                 Map.of(key, new TripPin(HASH, BASE)), Map.of(key, forecasts()), Set.of(),
-                Map.of(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE)), Map.of(TRIP, SOURCE), Map.of(SOURCE, cursor));
+                Map.of(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE, DetectionMethod.SEQ_JUMP)), Map.of(TRIP, SOURCE), Map.of(SOURCE, cursor));
     }
 }

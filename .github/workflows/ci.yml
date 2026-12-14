@@ -42,9 +42,10 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .mvn/wrapper/maven-wrapper.properties
+            .github/workflows/ci.yml
 
-      - name: Compile and package
-        run: ./mvnw --batch-mode --no-transfer-progress -DskipTests clean package
+      - name: Compile and prepare test dependencies
+        run: ./mvnw --batch-mode --no-transfer-progress -Pintegration -DskipTests clean verify
 
   unit-tests:
     name: Unit tests
@@ -68,6 +69,7 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .mvn/wrapper/maven-wrapper.properties
+            .github/workflows/ci.yml
           cache-read-only: true
 
       - name: Run unit tests
@@ -104,6 +106,7 @@ jobs:
           cache-dependency-path: |
             **/pom.xml
             .mvn/wrapper/maven-wrapper.properties
+            .github/workflows/ci.yml
           cache-read-only: true
 
       - name: Run integration tests

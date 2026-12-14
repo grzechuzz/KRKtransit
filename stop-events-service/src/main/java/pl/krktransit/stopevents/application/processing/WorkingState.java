@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import pl.krktransit.stopevents.application.port.DetectorStateStore;
+import pl.krktransit.stopevents.application.port.StopEventStore;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.event.StopEvent;
 import pl.krktransit.stopevents.domain.source.SourceId;
@@ -23,6 +24,7 @@ import pl.krktransit.stopevents.domain.state.VehicleState;
 
 public final class WorkingState {
     private final DetectorStateStore store;
+    private final StopEventStore history;
     private final SourceId source;
     private final Duration inactivity;
     private final Map<VehicleKey, VehicleState> vehicles = new HashMap<>();
@@ -40,8 +42,9 @@ public final class WorkingState {
     private final Map<EventKey, SavedStop> canonical = new HashMap<>();
     private final List<StopEvent> events = new ArrayList<>();
 
-    public WorkingState(DetectorStateStore store, SourceId source, Duration inactivity) {
+    public WorkingState(DetectorStateStore store, StopEventStore history, SourceId source, Duration inactivity) {
         this.store = store;
+        this.history = history;
         this.source = source;
         this.inactivity = inactivity;
     }
@@ -102,7 +105,12 @@ public final class WorkingState {
 
     public void loadSaved(String trip, LocalDate date) {
         if (!loadedSaved.add(new TripDate(trip, date))) return;
-        saved.putAll(store.savedStops(tripKey(trip), date));
+        var cached = store.savedStops(tripKey(trip), date);
+        saved.putAll(cached);
+        if (cached.entrySet().stream().anyMatch(entry -> !entry.getValue().methodKnown()
+                && !canonical.containsKey(entry.getKey()))) {
+            restore(history.storedStops(Set.of(trip), date));
+        }
         saved.putAll(canonical);
     }
 

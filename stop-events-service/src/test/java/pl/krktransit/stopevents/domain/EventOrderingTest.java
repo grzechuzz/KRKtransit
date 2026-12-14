@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import pl.krktransit.stopevents.domain.detection.EventValidator;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.event.StopEvent;
 import pl.krktransit.stopevents.domain.state.SavedStop;
@@ -54,8 +55,8 @@ class EventOrderingTest {
 
     @Test
     void bothNeighborsConstrainAnInsertedStopWithoutRewritingEither() {
-        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 1), new SavedStop(300, BASE),
-                new EventKey(TRIP, DATE, 3), new SavedStop(0, BASE.plusSeconds(180))));
+        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 1), new SavedStop(300, BASE, DetectionMethod.SEQ_JUMP),
+                new EventKey(TRIP, DATE, 3), new SavedStop(0, BASE.plusSeconds(180), DetectionMethod.SEQ_JUMP)));
         assertThat(validator.validate(List.of(event(2, 119, BASE.plusSeconds(60))), saved)).isEmpty();
         assertThat(validator.validate(List.of(event(2, 181, BASE.plusSeconds(60))), saved)).isEmpty();
         assertThat(validator.validate(List.of(event(2, 120, BASE.plusSeconds(60))), saved)).hasSize(1);
@@ -72,8 +73,8 @@ class EventOrderingTest {
     @Test
     void neighboringSequencesFromOtherTripsAndServiceDatesAreIndependent() {
         var saved = new SavedStops(Map.of(
-                new EventKey(SOURCE.scope("other"), DATE, 1), new SavedStop(1000, BASE.plusSeconds(300)),
-                new EventKey(TRIP, DATE.minusDays(1), 3), new SavedStop(-180, BASE)));
+                new EventKey(SOURCE.scope("other"), DATE, 1), new SavedStop(1000, BASE.plusSeconds(300), DetectionMethod.SEQ_JUMP),
+                new EventKey(TRIP, DATE.minusDays(1), 3), new SavedStop(-180, BASE, DetectionMethod.SEQ_JUMP)));
         assertThat(validator.validate(List.of(event(2, 0, BASE.plusSeconds(60))), saved)).hasSize(1);
     }
 
@@ -88,6 +89,6 @@ class EventOrderingTest {
 
     private SavedStops saved(int sequence, int delay, int seconds) {
         return new SavedStops(Map.of(new EventKey(TRIP, DATE, sequence),
-                new SavedStop(delay, BASE.plusSeconds(seconds))));
+                new SavedStop(delay, BASE.plusSeconds(seconds), DetectionMethod.SEQ_JUMP)));
     }
 }

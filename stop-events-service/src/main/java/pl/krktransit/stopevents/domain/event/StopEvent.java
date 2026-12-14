@@ -18,5 +18,5 @@ public record StopEvent(SourceId source, String tripId, LocalDate serviceDate, i
 
     private static boolean present(String value) { return value != null && !value.isBlank(); }
     public EventKey key() { return new EventKey(tripId, serviceDate, sequence); }
-    public SavedStop savedStop() { return new SavedStop(delaySeconds, eventTime); }
+    public SavedStop savedStop() { return new SavedStop(delaySeconds, eventTime, method); }
 }
