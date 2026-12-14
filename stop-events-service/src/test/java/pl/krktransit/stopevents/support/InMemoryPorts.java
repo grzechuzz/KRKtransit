@@ -88,13 +88,20 @@ public final class InMemoryPorts {
         }
         public Map<EventKey, SavedStop> insert(List<StopEvent> events) {
             beforeInsert.run();
+            var pending = new LinkedHashMap<>(rows);
             var conflicts = new HashMap<EventKey, SavedStop>();
             events.forEach(event -> {
-                var stored = rows.get(event.key());
+                var stored = pending.get(event.key());
+                if (stored == null || (stored.method() == DetectionMethod.SEQ_JUMP
+                        && event.method() == DetectionMethod.STOPPED_AT)) {
+                    pending.put(event.key(), event);
+                    stored = event;
+                }
                 if (stored != null && !stored.savedStop().equals(event.savedStop())) conflicts.put(event.key(), stored.savedStop());
             });
             if (!conflicts.isEmpty()) { rolledBack++; throw new StoredStopConflict(conflicts); }
-            events.forEach(event -> rows.putIfAbsent(event.key(), event));
+            rows.clear();
+            rows.putAll(pending);
             if (failAfterInsert) {
                 failAfterInsert = false;
                 throw new StorageFailure(StorageFailure.Kind.POSTGRES, "uncertain SQL commit", null);

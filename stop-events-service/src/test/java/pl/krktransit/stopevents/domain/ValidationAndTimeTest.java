@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import pl.krktransit.stopevents.domain.detection.EventValidator;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.state.*;
 import pl.krktransit.stopevents.domain.time.ServiceCalendar;
@@ -28,7 +29,7 @@ class ValidationAndTimeTest {
     @Test
     void previousStopControlsDelayDropAndStrictlyIncreasingTime() {
         var validator = new EventValidator();
-        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 1), new SavedStop(200, BASE)));
+        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 1), new SavedStop(200, BASE, DetectionMethod.SEQ_JUMP)));
         assertThat(validator.validate(List.of(event(2, 19, BASE.plusSeconds(1))), saved)).isEmpty();
         assertThat(validator.validate(List.of(event(2, 20, BASE.plusSeconds(1))), saved)).hasSize(1);
         assertThat(validator.validate(List.of(event(2, 200, BASE)), saved)).isEmpty();

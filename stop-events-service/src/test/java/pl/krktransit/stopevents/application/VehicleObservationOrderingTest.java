@@ -120,13 +120,15 @@ class VehicleObservationOrderingTest {
     }
 
     @Test
-    void anAlreadyStoredEstimateIsNotReplacedByALateDirectObservation() {
+    void anAlreadyStoredEstimateIsReplacedByALateDirectObservation() {
         active(TRIP, 3, 150);
         var stored = event(2, 10, BASE.plusSeconds(70));
         events.rows.put(stored.key(), stored);
         observe(observation(TRIP, 2, 1, 90, 300));
-        assertThat(events.rows.get(stored.key())).isEqualTo(stored);
-        assertThat(state.saved.get(stored.key())).isEqualTo(stored.savedStop());
+        var corrected = events.rows.get(stored.key());
+        assertThat(corrected.method()).isEqualTo(pl.krktransit.stopevents.domain.event.DetectionMethod.STOPPED_AT);
+        assertThat(corrected.eventTime()).isEqualTo(BASE.plusSeconds(90));
+        assertThat(state.saved.get(stored.key())).isEqualTo(corrected.savedStop());
     }
 
     private VehicleState active(String trip, int sequence, int timestamp) {

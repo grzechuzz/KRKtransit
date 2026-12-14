@@ -10,6 +10,7 @@ import pl.krktransit.stopevents.adapter.outbound.redis.proto.DetectorStateProto.
 import pl.krktransit.stopevents.adapter.outbound.redis.proto.DetectorStateProto.TripSnapshot;
 import pl.krktransit.stopevents.adapter.outbound.redis.proto.DetectorStateProto.VehicleSnapshot;
 import pl.krktransit.stopevents.application.port.StateIntegrityFailure;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.state.RetainedForecast;
 import pl.krktransit.stopevents.domain.state.SavedStop;
 import pl.krktransit.stopevents.domain.state.TripForecasts;
@@ -71,16 +72,25 @@ final class StateCodec {
     }
 
     byte[] saved(SavedStop stop) {
-        return SavedSnapshot.newBuilder().setDelaySeconds(stop.delaySeconds()).setEventTime(timestamp(stop.eventTime()))
-                .build().toByteArray();
+        var value = SavedSnapshot.newBuilder().setDelaySeconds(stop.delaySeconds()).setEventTime(timestamp(stop.eventTime()));
+        if (stop.methodKnown()) value.setDetectionMethod(stop.method().code());
+        return value.build().toByteArray();
     }
 
     SavedStop saved(byte[] bytes) {
         try {
             var value = SavedSnapshot.parseFrom(bytes);
             require(value.hasEventTime());
-            return new SavedStop(value.getDelaySeconds(), instant(value.getEventTime()));
+            var method = value.hasDetectionMethod() ? detectionMethod(value.getDetectionMethod()) : null;
+            return new SavedStop(value.getDelaySeconds(), instant(value.getEventTime()), method);
         } catch (InvalidProtocolBufferException failure) { throw invalid(failure); }
+    }
+
+    private DetectionMethod detectionMethod(int code) {
+        try { return DetectionMethod.fromCode(code); }
+        catch (IllegalArgumentException failure) {
+            throw new StateIntegrityFailure("Invalid saved-stop detection method", failure);
+        }
     }
 
     private Timestamp timestamp(Instant value) {

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.NavigableMap;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 import pl.krktransit.stopevents.domain.event.EventKey;
 import pl.krktransit.stopevents.domain.event.StopEvent;
 
@@ -29,14 +30,16 @@ public final class SavedStops {
         return stops == null ? null : stops.get(sequence);
     }
 
-    public SavedStop previous(String trip, LocalDate date, int sequence) {
+    public SavedStop previous(String trip, LocalDate date, int sequence, Predicate<SavedStop> matches) {
         var stops = trips.get(new TripDate(trip, date));
-        return stops == null ? null : value(stops.lowerEntry(sequence));
+        return stops == null ? null : stops.headMap(sequence, false).descendingMap().values().stream()
+                .filter(matches).findFirst().orElse(null);
     }
 
-    public SavedStop next(String trip, LocalDate date, int sequence) {
+    public SavedStop next(String trip, LocalDate date, int sequence, Predicate<SavedStop> matches) {
         var stops = trips.get(new TripDate(trip, date));
-        return stops == null ? null : value(stops.higherEntry(sequence));
+        return stops == null ? null : stops.tailMap(sequence, false).values().stream()
+                .filter(matches).findFirst().orElse(null);
     }
 
     public void add(StopEvent event) { put(event.key(), event.savedStop()); }
@@ -53,8 +56,6 @@ public final class SavedStops {
         trips.computeIfAbsent(new TripDate(key.tripId(), key.serviceDate()), ignored -> new TreeMap<>())
                 .put(key.sequence(), stop);
     }
-
-    private SavedStop value(Map.Entry<Integer, SavedStop> entry) { return entry == null ? null : entry.getValue(); }
 
     private record TripDate(String tripId, LocalDate date) {}
 }

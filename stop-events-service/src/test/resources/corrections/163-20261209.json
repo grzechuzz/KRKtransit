@@ -1,0 +1,385 @@
+{
+  "tripId": "krakow:mpk-bus:20261205_1_130828351_10",
+  "serviceDate": "2026-12-09",
+  "plate": "DR517",
+  "lineNumber": "163",
+  "headsign": "Szpital Rydygiera",
+  "maxSequence": 34,
+  "initialSequence": 18,
+  "initialTimestamp": "2026-12-09T14:12:38+00:00",
+  "initialFetchedAt": "2026-12-09T14:12:56.470569+00:00",
+  "stops": [
+    {
+      "sequence": 1,
+      "stopId": "krakow:mpk-bus:13327",
+      "name": "Miejskie Centrum Opieki",
+      "description": "01",
+      "plannedTime": "2026-12-09T13:36:00+00:00",
+      "eventTime": "2026-12-09T13:19:46+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 2,
+      "stopId": "krakow:mpk-bus:18471",
+      "name": "Jakubowskiego Szpitale Uniwersyteckie",
+      "description": "01",
+      "plannedTime": "2026-12-09T13:37:00+00:00",
+      "eventTime": "2026-12-09T13:36:56+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 3,
+      "stopId": "krakow:mpk-bus:18432",
+      "name": "Prokocim Szpitale Uniwersyteckie",
+      "description": "04",
+      "plannedTime": "2026-12-09T13:40:00+00:00",
+      "eventTime": "2026-12-09T13:44:47+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 4,
+      "stopId": "krakow:mpk-bus:12995",
+      "name": "Teligi",
+      "description": "04",
+      "plannedTime": "2026-12-09T13:41:00+00:00",
+      "eventTime": "2026-12-09T13:46:13+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 5,
+      "stopId": "krakow:mpk-bus:13004",
+      "name": "Nowy Prokocim",
+      "description": "04",
+      "plannedTime": "2026-12-09T13:42:00+00:00",
+      "eventTime": "2026-12-09T13:47:06+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 6,
+      "stopId": "krakow:mpk-bus:12996",
+      "name": "Ćwiklińskiej",
+      "description": "04",
+      "plannedTime": "2026-12-09T13:44:00+00:00",
+      "eventTime": "2026-12-09T13:49:03+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 7,
+      "stopId": "krakow:mpk-bus:12516",
+      "name": "Nowy Bieżanów P+R",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:45:00+00:00",
+      "eventTime": "2026-12-09T13:49:48+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 8,
+      "stopId": "krakow:mpk-bus:14013",
+      "name": "Korepty",
+      "description": "01",
+      "plannedTime": "2026-12-09T13:46:00+00:00",
+      "eventTime": "2026-12-09T13:51:13+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 9,
+      "stopId": "krakow:mpk-bus:12366",
+      "name": "Duża Góra",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:47:00+00:00",
+      "eventTime": "2026-12-09T13:52:12+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 10,
+      "stopId": "krakow:mpk-bus:8415",
+      "name": "Bieżanów Pomnik",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:49:00+00:00",
+      "eventTime": "2026-12-09T13:55:13+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 11,
+      "stopId": "krakow:mpk-bus:9715",
+      "name": "Agatowa",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:51:00+00:00",
+      "eventTime": "2026-12-09T13:57:14+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 12,
+      "stopId": "krakow:mpk-bus:13389",
+      "name": "Złocień",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:53:00+00:00",
+      "eventTime": "2026-12-09T13:58:51+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 13,
+      "stopId": "krakow:mpk-bus:13399",
+      "name": "Domagały Magazyny",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:54:00+00:00",
+      "eventTime": "2026-12-09T14:00:18+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 14,
+      "stopId": "krakow:mpk-bus:8613",
+      "name": "Domagały",
+      "description": "01",
+      "plannedTime": "2026-12-09T13:55:00+00:00",
+      "eventTime": "2026-12-09T14:01:28+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 15,
+      "stopId": "krakow:mpk-bus:12340",
+      "name": "Bazarowa",
+      "description": "02",
+      "plannedTime": "2026-12-09T13:58:00+00:00",
+      "eventTime": "2026-12-09T14:03:05+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 16,
+      "stopId": "krakow:mpk-bus:12362",
+      "name": "Półłanki",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:02:00+00:00",
+      "eventTime": "2026-12-09T14:07:24+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 17,
+      "stopId": "krakow:mpk-bus:8164",
+      "name": "Szparagowa",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:03:00+00:00",
+      "eventTime": "2026-12-09T14:08:55+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 18,
+      "stopId": "krakow:mpk-bus:8341",
+      "name": "Lasek Mogilski",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:06:00+00:00",
+      "eventTime": "2026-12-09T14:09:46+00:00",
+      "method": 2,
+      "seeded": true
+    },
+    {
+      "sequence": 19,
+      "stopId": "krakow:mpk-bus:8339",
+      "name": "Stare Wiślisko",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:07:00+00:00",
+      "eventTime": "2026-12-09T14:13:52+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 20,
+      "stopId": "krakow:mpk-bus:7953",
+      "name": "Klasztor Cystersów",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:08:00+00:00",
+      "eventTime": "2026-12-09T14:15:05+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 21,
+      "stopId": "krakow:mpk-bus:8338",
+      "name": "Sieroszewskiego",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:09:00+00:00",
+      "eventTime": "2026-12-09T14:16:07+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 22,
+      "stopId": "krakow:mpk-bus:8336",
+      "name": "Szpital Żeromskiego",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:10:00+00:00",
+      "eventTime": "2026-12-09T14:17:05+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 23,
+      "stopId": "krakow:mpk-bus:7952",
+      "name": "Os. Na Skarpie",
+      "description": "03",
+      "plannedTime": "2026-12-09T14:13:00+00:00",
+      "eventTime": "2026-12-09T14:22:26+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 24,
+      "stopId": "krakow:mpk-bus:8478",
+      "name": "Klasztorna",
+      "description": "03",
+      "plannedTime": "2026-12-09T14:14:00+00:00",
+      "eventTime": "2026-12-09T14:23:52+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 25,
+      "stopId": "krakow:mpk-bus:18312",
+      "name": "Bulwarowa",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:16:00+00:00",
+      "eventTime": "2026-12-09T14:27:51+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 26,
+      "stopId": "krakow:mpk-bus:13696",
+      "name": "Os. Willowe",
+      "description": "04",
+      "plannedTime": "2026-12-09T14:17:00+00:00",
+      "eventTime": "2026-12-09T14:28:38+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 27,
+      "stopId": "krakow:mpk-bus:12910",
+      "name": "Struga",
+      "description": "06",
+      "plannedTime": "2026-12-09T14:19:00+00:00",
+      "eventTime": "2026-12-09T14:30:52+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 28,
+      "stopId": "krakow:mpk-bus:8020",
+      "name": "Aleja Róż",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:21:00+00:00",
+      "eventTime": "2026-12-09T14:33:08+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 29,
+      "stopId": "krakow:mpk-bus:8017",
+      "name": "Żeromskiego",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:23:00+00:00",
+      "eventTime": "2026-12-09T14:35:04+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 30,
+      "stopId": "krakow:mpk-bus:12909",
+      "name": "Teatr Ludowy",
+      "description": "05",
+      "plannedTime": "2026-12-09T14:24:00+00:00",
+      "eventTime": "2026-12-09T14:37:18+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 31,
+      "stopId": "krakow:mpk-bus:18311",
+      "name": "Arka Pana",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:26:00+00:00",
+      "eventTime": "2026-12-09T14:40:03+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 32,
+      "stopId": "krakow:mpk-bus:10849",
+      "name": "Os. Jagiellońskie",
+      "description": "02",
+      "plannedTime": "2026-12-09T14:27:00+00:00",
+      "eventTime": "2026-12-09T14:41:54+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 33,
+      "stopId": "krakow:mpk-bus:8298",
+      "name": "Rondo Hipokratesa",
+      "description": "04",
+      "plannedTime": "2026-12-09T14:28:00+00:00",
+      "eventTime": "2026-12-09T14:43:33+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 34,
+      "stopId": "krakow:mpk-bus:8333",
+      "name": "Szpital Rydygiera",
+      "description": "01",
+      "plannedTime": "2026-12-09T14:29:00+00:00",
+      "eventTime": "2026-12-09T14:44:47+00:00",
+      "method": 1,
+      "seeded": false
+    }
+  ],
+  "observations": [
+    {
+      "sequence": 18,
+      "status": 1,
+      "timestamp": "2026-12-09T14:12:51+00:00",
+      "fetchedAt": "2026-12-09T14:13:06.470878+00:00"
+    },
+    {
+      "sequence": 19,
+      "status": 2,
+      "timestamp": "2026-12-09T14:13:12+00:00",
+      "fetchedAt": "2026-12-09T14:13:26.471537+00:00"
+    },
+    {
+      "sequence": 19,
+      "status": 0,
+      "timestamp": "2026-12-09T14:13:37+00:00",
+      "fetchedAt": "2026-12-09T14:13:56.472193+00:00"
+    },
+    {
+      "sequence": 19,
+      "status": 1,
+      "timestamp": "2026-12-09T14:13:52+00:00",
+      "fetchedAt": "2026-12-09T14:14:06.472491+00:00"
+    },
+    {
+      "sequence": 20,
+      "status": 2,
+      "timestamp": "2026-12-09T14:14:10+00:00",
+      "fetchedAt": "2026-12-09T14:14:26.473014+00:00"
+    }
+  ]
+}

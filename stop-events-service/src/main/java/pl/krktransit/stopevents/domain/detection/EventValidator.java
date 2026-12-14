@@ -2,7 +2,10 @@ package pl.krktransit.stopevents.domain.detection;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
+import pl.krktransit.stopevents.domain.event.DetectionMethod;
 import pl.krktransit.stopevents.domain.event.StopEvent;
+import pl.krktransit.stopevents.domain.state.SavedStop;
 import pl.krktransit.stopevents.domain.state.SavedStops;
 
 public final class EventValidator {
@@ -24,21 +27,25 @@ public final class EventValidator {
 
     private boolean valid(StopEvent event, SavedStops saved) {
         if (implausible(event)) return false;
-        return chronologicallyFits(event, saved) && delayFits(event, saved);
+        var existing = saved.at(event.tripId(), event.serviceDate(), event.sequence());
+        boolean correction = event.method() == DetectionMethod.STOPPED_AT
+                && existing != null && existing.sequenceEstimate();
+        Predicate<SavedStop> constrains = stop -> !correction || !stop.sequenceEstimate();
+        return chronologicallyFits(event, saved, constrains) && delayFits(event, saved, constrains);
     }
 
-    private boolean chronologicallyFits(StopEvent event, SavedStops saved) {
-        var previous = saved.previous(event.tripId(), event.serviceDate(), event.sequence());
-        var next = saved.next(event.tripId(), event.serviceDate(), event.sequence());
+    private boolean chronologicallyFits(StopEvent event, SavedStops saved, Predicate<SavedStop> constrains) {
+        var previous = saved.previous(event.tripId(), event.serviceDate(), event.sequence(), constrains);
+        var next = saved.next(event.tripId(), event.serviceDate(), event.sequence(), constrains);
         return (previous == null || previous.eventTime().isBefore(event.eventTime()))
                 && (next == null || event.eventTime().isBefore(next.eventTime()));
     }
 
-    private boolean delayFits(StopEvent event, SavedStops saved) {
+    private boolean delayFits(StopEvent event, SavedStops saved, Predicate<SavedStop> constrains) {
         var previous = saved.at(event.tripId(), event.serviceDate(), event.sequence() - 1);
         var next = saved.at(event.tripId(), event.serviceDate(), event.sequence() + 1);
-        return (previous == null || allowedDrop(previous.delaySeconds(), event.delaySeconds()))
-                && (next == null || allowedDrop(event.delaySeconds(), next.delaySeconds()));
+        return (previous == null || !constrains.test(previous) || allowedDrop(previous.delaySeconds(), event.delaySeconds()))
+                && (next == null || !constrains.test(next) || allowedDrop(event.delaySeconds(), next.delaySeconds()));
     }
 
     private boolean allowedDrop(int previous, int next) { return (long) previous - next <= DELAY_DROP_LIMIT_SECONDS; }

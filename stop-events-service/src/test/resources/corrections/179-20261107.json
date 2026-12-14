@@ -1,0 +1,299 @@
+{
+  "tripId": "krakow:mpk-bus:20261104_2_130058671_11",
+  "serviceDate": "2026-11-07",
+  "plate": "DN032",
+  "lineNumber": "179",
+  "headsign": "Kurdwanów Południe",
+  "maxSequence": 24,
+  "initialSequence": 11,
+  "initialTimestamp": "2026-11-07T13:26:51+00:00",
+  "initialFetchedAt": "2026-11-07T13:27:03.302494+00:00",
+  "stops": [
+    {
+      "sequence": 1,
+      "stopId": "krakow:mpk-bus:13714",
+      "name": "Dworzec Główny Zachód",
+      "description": "07",
+      "plannedTime": "2026-11-07T12:57:00+00:00",
+      "eventTime": "2026-11-07T12:53:02+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 2,
+      "stopId": "krakow:mpk-bus:9149",
+      "name": "Politechnika",
+      "description": "01",
+      "plannedTime": "2026-11-07T12:59:00+00:00",
+      "eventTime": "2026-11-07T12:59:26+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 3,
+      "stopId": "krakow:mpk-bus:7430",
+      "name": "Nowy Kleparz",
+      "description": "04",
+      "plannedTime": "2026-11-07T13:02:00+00:00",
+      "eventTime": "2026-11-07T13:02:52+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 4,
+      "stopId": "krakow:mpk-bus:14166",
+      "name": "Radio Kraków",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:03:00+00:00",
+      "eventTime": "2026-11-07T13:04:42+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 5,
+      "stopId": "krakow:mpk-bus:9916",
+      "name": "Plac Inwalidów",
+      "description": "04",
+      "plannedTime": "2026-11-07T13:05:00+00:00",
+      "eventTime": "2026-11-07T13:06:18+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 6,
+      "stopId": "krakow:mpk-bus:12307",
+      "name": "AGH / UR",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:07:00+00:00",
+      "eventTime": "2026-11-07T13:08:16+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 7,
+      "stopId": "krakow:mpk-bus:12940",
+      "name": "Muzeum Narodowe",
+      "description": "04",
+      "plannedTime": "2026-11-07T13:09:00+00:00",
+      "eventTime": "2026-11-07T13:10:45+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 8,
+      "stopId": "krakow:mpk-bus:12967",
+      "name": "Jubilat",
+      "description": "04",
+      "plannedTime": "2026-11-07T13:10:00+00:00",
+      "eventTime": "2026-11-07T13:12:49+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 9,
+      "stopId": "krakow:mpk-bus:10559",
+      "name": "Konopnickiej",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:11:00+00:00",
+      "eventTime": "2026-11-07T13:14:27+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 10,
+      "stopId": "krakow:mpk-bus:13177",
+      "name": "Rondo Grunwaldzkie",
+      "description": "03",
+      "plannedTime": "2026-11-07T13:13:00+00:00",
+      "eventTime": "2026-11-07T13:17:11+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 11,
+      "stopId": "krakow:mpk-bus:11306",
+      "name": "Ludwinów",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:14:00+00:00",
+      "eventTime": "2026-11-07T13:18:38+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 12,
+      "stopId": "krakow:mpk-bus:8115",
+      "name": "Rondo Matecznego",
+      "description": "03",
+      "plannedTime": "2026-11-07T13:16:00+00:00",
+      "eventTime": "2026-11-07T13:21:22+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 13,
+      "stopId": "krakow:mpk-bus:8112",
+      "name": "Kamieńskiego Wiadukt",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:18:00+00:00",
+      "eventTime": "2026-11-07T13:24:05+00:00",
+      "method": 1,
+      "seeded": true
+    },
+    {
+      "sequence": 14,
+      "stopId": "krakow:mpk-bus:9547",
+      "name": "Bonarka",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:19:00+00:00",
+      "eventTime": "2026-11-07T13:25:13+00:00",
+      "method": 2,
+      "seeded": true
+    },
+    {
+      "sequence": 15,
+      "stopId": "krakow:mpk-bus:8144",
+      "name": "Kamieńskiego",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:20:00+00:00",
+      "eventTime": "2026-11-07T13:25:57+00:00",
+      "method": 2,
+      "seeded": true
+    },
+    {
+      "sequence": 16,
+      "stopId": "krakow:mpk-bus:8411",
+      "name": "Sławka",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:21:00+00:00",
+      "eventTime": "2026-11-07T13:26:38+00:00",
+      "method": 2,
+      "seeded": true
+    },
+    {
+      "sequence": 17,
+      "stopId": "krakow:mpk-bus:8412",
+      "name": "Zajezdnia Wola Duchacka",
+      "description": "04",
+      "plannedTime": "2026-11-07T13:22:00+00:00",
+      "eventTime": "2026-11-07T13:31:37+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 18,
+      "stopId": "krakow:mpk-bus:14130",
+      "name": "Pszenna",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:24:00+00:00",
+      "eventTime": "2026-11-07T13:33:17+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 19,
+      "stopId": "krakow:mpk-bus:8615",
+      "name": "Beskidzka",
+      "description": "01",
+      "plannedTime": "2026-11-07T13:25:00+00:00",
+      "eventTime": "2026-11-07T13:34:15+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 20,
+      "stopId": "krakow:mpk-bus:12518",
+      "name": "Kurdwanów P+R",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:27:00+00:00",
+      "eventTime": "2026-11-07T13:36:39+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 21,
+      "stopId": "krakow:mpk-bus:10465",
+      "name": "Bujaka",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:28:00+00:00",
+      "eventTime": "2026-11-07T13:38:44+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 22,
+      "stopId": "krakow:mpk-bus:8217",
+      "name": "Halszki",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:30:00+00:00",
+      "eventTime": "2026-11-07T13:41:23+00:00",
+      "method": 1,
+      "seeded": false
+    },
+    {
+      "sequence": 23,
+      "stopId": "krakow:mpk-bus:8201",
+      "name": "Stojałowskiego",
+      "description": "02",
+      "plannedTime": "2026-11-07T13:31:00+00:00",
+      "eventTime": "2026-11-07T13:42:27+00:00",
+      "method": 1,
+      "seeded": false
+    }
+  ],
+  "observations": [
+    {
+      "sequence": 14,
+      "status": 1,
+      "timestamp": "2026-11-07T13:28:32+00:00",
+      "fetchedAt": "2026-11-07T13:28:43.305467+00:00"
+    },
+    {
+      "sequence": 14,
+      "status": 2,
+      "timestamp": "2026-11-07T13:28:48+00:00",
+      "fetchedAt": "2026-11-07T13:29:03.306003+00:00"
+    },
+    {
+      "sequence": 14,
+      "status": 0,
+      "timestamp": "2026-11-07T13:29:19+00:00",
+      "fetchedAt": "2026-11-07T13:29:33.306985+00:00"
+    },
+    {
+      "sequence": 15,
+      "status": 1,
+      "timestamp": "2026-11-07T13:29:37+00:00",
+      "fetchedAt": "2026-11-07T13:29:43.307313+00:00"
+    },
+    {
+      "sequence": 15,
+      "status": 2,
+      "timestamp": "2026-11-07T13:30:02+00:00",
+      "fetchedAt": "2026-11-07T13:30:13.308930+00:00"
+    },
+    {
+      "sequence": 16,
+      "status": 1,
+      "timestamp": "2026-11-07T13:30:47+00:00",
+      "fetchedAt": "2026-11-07T13:30:53.310156+00:00"
+    },
+    {
+      "sequence": 16,
+      "status": 2,
+      "timestamp": "2026-11-07T13:31:10+00:00",
+      "fetchedAt": "2026-11-07T13:31:23.310949+00:00"
+    },
+    {
+      "sequence": 16,
+      "status": 0,
+      "timestamp": "2026-11-07T13:31:26+00:00",
+      "fetchedAt": "2026-11-07T13:31:43.311539+00:00"
+    },
+    {
+      "sequence": 17,
+      "status": 1,
+      "timestamp": "2026-11-07T13:31:37+00:00",
+      "fetchedAt": "2026-11-07T13:31:53.311756+00:00"
+    }
+  ]
+}

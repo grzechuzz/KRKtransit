@@ -46,7 +46,7 @@ class VehicleDetectorTest {
 
     @Test
     void savedStopsAndMissingForecastsAreSkipped() {
-        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE.plusSeconds(70))));
+        var saved = new SavedStops(Map.of(new EventKey(TRIP, DATE, 2), new SavedStop(10, BASE.plusSeconds(70), DetectionMethod.SEQ_JUMP)));
         assertThat(detector.detect(vp(4, 2, 210), previous(2), trip(), forecasts(), saved).events())
                 .extracting(StopEvent::sequence).containsExactly(3);
         assertThat(detector.detect(vp(4, 2, 210), previous(2), trip(), null, emptySaved()).events()).isEmpty();

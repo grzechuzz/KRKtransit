@@ -12,7 +12,8 @@ public final class StoppedAtRule {
     private final EventFactory factory = new EventFactory();
 
     public List<StopEvent> detect(VehicleObservation vehicle, TripContext trip, LocalDate date, SavedStops saved) {
-        if (!vehicle.stopped() || saved.contains(trip.tripId(), date, vehicle.sequence())) {
+        var existing = saved.at(trip.tripId(), date, vehicle.sequence());
+        if (!vehicle.stopped() || (existing != null && !existing.sequenceEstimate())) {
             return List.of();
         }
         return factory.create(vehicle.source(), trip, trip.stop(vehicle.sequence()), date, vehicle.timestamp(),
