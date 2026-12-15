@@ -8,7 +8,6 @@ secrets
 docker
 scripts
 compose.yaml
-run.sh
 **/target
 **/src/test
 **/__pycache__

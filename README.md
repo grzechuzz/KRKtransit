@@ -1,5 +1,7 @@
 # KRKtransit - mapa na żywo, statystyki i prognozy opóźnień pojazdów komunikacji miejskiej w Krakowie
 
+[English](README_EN.md)
+
 Platforma do śledzenia na żywo pojazdów komunikacji miejskiej (MPK, Mobilis) w Krakowie. Bazuje na danych udostępnianych przez Zarząd Transportu Publicznego (ZTP) zgodnie ze specyfikacją GTFS (Static & Realtime).
 
 Prognozuje opóźnienia autobusów na pięciu najbliższych przystankach z wykorzystaniem uczenia maszynowego i modelu LightGBM. Model obejmuje linie 139, 163, 179, 304 i 578. Pozostałe linie wykorzystują prognozę z TripUpdates udostępnianą przez ZTP.
@@ -45,33 +47,6 @@ System składa się z sześciu serwisów, z których każdy realizuje konkretny 
 | STOPPED_AT | Pojazd wysyła status STOPPED_AT | Timestamp GPS |
 | SEQ_JUMP | Skok w sekwencji przystanków (pominięte przystanki) | Ostatnia prognoza z TripUpdates |
 | TIMEOUT | Pojazd rozpoczął nowy kurs (zamykanie ostatniego przystanku poprzedniego) | Pierwsza prognoza z TripUpdates |
-
-## Uruchomienie
-
-Wymagania:
-
-- Docker
-- Git
-- Wolny port `8080`
-
-```bash
-git clone --config core.autocrlf=false https://github.com/grzechuzz/KRKtransit.git
-cd KRKtransit
-./run.sh
-```
-
-Na Windowsie polecenia należy wykonać w Git Bash, a opcja `core.autocrlf=false` chroni skrypty przed zmianą końców linii. Skrypt sam tworzy plik `.env` z losowymi hasłami, buduje obrazy i uruchamia wszystkie usługi. Pierwsze uruchomienie może potrwać kilka minut.
-
-Sprawdzenie, że backend odpowiada:
-
-```bash
-curl http://127.0.0.1:8080/health
-curl http://127.0.0.1:8080/v1/vehicles/positions
-```
-
-Po uruchomieniu system dopiero zaczyna zbierać dane, więc statystyki i mapa opóźnień będą na początku puste, a prognozy modelu pojawią się po wykryciu pierwszych przystanków.
-
-Jeśli port `8080` jest zajęty, `./run.sh` zakończy się błędem. Zmień wtedy w pliku `.env` wartość `PUBLIC_API_HOST_PORT` na inny wolny port i uruchom `./run.sh` ponownie.
 
 ## Użyte technologie
 
