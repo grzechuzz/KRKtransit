@@ -46,11 +46,11 @@ def test_single_rows_and_unknown_categories_are_encoded_like_training(bundle):
 
 
 def test_the_bundle_exposes_its_scope_and_context(bundle):
-    assert bundle.version == "lightgbm-v5-20261026"
+    assert bundle.version == "lightgbm-v5b-20261122"
     assert bundle.line_scope == frozenset({"139", "163", "179", "304", "578"})
     assert bundle.context.horizons == (1, 2, 3, 4, 5)
     assert bundle.context.history_lag_seconds == 30
-    assert len(bundle.context.profile) == 92842
+    assert len(bundle.context.profile) == 93737
 
 
 def test_a_tampered_bundle_is_rejected(tmp_path):

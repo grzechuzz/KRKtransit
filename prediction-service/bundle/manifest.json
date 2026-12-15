@@ -1,5 +1,5 @@
 {
-  "model_version": "lightgbm-v5-20261026",
+  "model_version": "lightgbm-v5b-20261122",
   "feature_set": "V5",
   "target": "target_delay_gain_sec",
   "prediction": "predicted_delay_sec = current_delay_sec + model output",
@@ -121,8 +121,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|01",
       "czarnowiejska|02",
       "czerwone maki p+r|03",
@@ -339,8 +343,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|01",
       "czarnowiejska|02",
       "dobrego pasterza|02",
@@ -557,8 +565,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|01",
       "czarnowiejska|02",
       "czerwone maki p+r|03",
@@ -767,8 +779,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|02",
       "czerwone maki p+r|03",
       "dobrego pasterza|02",
@@ -972,8 +988,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|02",
       "czerwone maki p+r|03",
       "dobrego pasterza|02",
@@ -1169,8 +1189,12 @@
       "centralna|01",
       "centralna|02",
       "chopina|02",
+      "cmentarz półłanki|71",
+      "cmentarz półłanki|72",
       "cmentarz rakowicki zachód|02",
       "cmentarz rakowicki zachód|03",
+      "cmentarz rakowicki zachód|82",
+      "cmentarz rakowicki zachód|83",
       "czarnowiejska|02",
       "czerwone maki p+r|03",
       "dobrego pasterza|02",
@@ -1383,7 +1407,7 @@
     "slot_30m": "minute_of_day // 30",
     "gain_std": "population standard deviation (ddof = 0)",
     "missing_segment": "gain_count 0 and NaN mean, median and std",
-    "rows": 92842
+    "rows": 93737
   },
   "directions": {
     "file": "canonical_directions.json",
@@ -1393,9 +1417,9 @@
   "model": {
     "file": "model.txt.xz",
     "compression": "xz",
-    "model_txt_sha256": "cb55758578c5683504e606a4711b23b9f34c5db0f80a8280517f13b55b5d3dc7",
-    "model_txt_bytes": 120448939,
-    "trees": 7997,
+    "model_txt_sha256": "ee84a38177b1ef678504d158089ba69a3016b2e329ed032fec913c252daf69dd",
+    "model_txt_bytes": 90221227,
+    "trees": 5850,
     "lightgbm_version": "4.6.0",
     "parameters": {
       "learning_rate": 0.01786471275248341,
@@ -1417,160 +1441,24 @@
       "cat_smooth": 0.018657927125585984,
       "cat_l2": 11.190626806359043,
       "max_cat_threshold": 32,
-      "n_estimators": 7997
+      "n_estimators": 5850
     }
   },
   "training": {
     "service_dates": [
       "2026-03-12",
-      "2026-10-26"
+      "2026-11-22"
     ],
-    "rows": 9186709,
+    "rows": 10554258,
     "split": {
-      "train_end": "2026-10-12",
-      "valid_end": "2026-10-19"
+      "train_end": "2026-11-08",
+      "valid_end": "2026-11-15"
     },
-    "validation_best_iteration": 7997,
-    "test_iterations": 7997,
-    "test_results": {
-      "lightgbm": [
-        {
-          "horizon": null,
-          "rows": 305359,
-          "mae": 41.4989054987,
-          "rmse": 72.1324434966,
-          "r2": 0.552806876919
-        },
-        {
-          "horizon": 1,
-          "rows": 68186,
-          "mae": 22.370843187,
-          "rmse": 40.4434537694,
-          "r2": 0.512004107441
-        },
-        {
-          "horizon": 2,
-          "rows": 64477,
-          "mae": 34.0636588824,
-          "rmse": 58.05444527,
-          "r2": 0.531838589409
-        },
-        {
-          "horizon": 3,
-          "rows": 61112,
-          "mae": 43.6425683743,
-          "rmse": 72.2593693957,
-          "r2": 0.533663577169
-        },
-        {
-          "horizon": 4,
-          "rows": 57569,
-          "mae": 52.2364324751,
-          "rmse": 85.3724986336,
-          "r2": 0.529283261325
-        },
-        {
-          "horizon": 5,
-          "rows": 54015,
-          "mae": 60.6512934778,
-          "rmse": 98.2388082099,
-          "r2": 0.528174321173
-        }
-      ],
-      "mean_baseline": [
-        {
-          "horizon": null,
-          "rows": 305359,
-          "mae": 63.3924445964,
-          "rmse": 108.193760441,
-          "r2": -0.00609330536562
-        },
-        {
-          "horizon": 1,
-          "rows": 68186,
-          "mae": 43.7351078808,
-          "rmse": 62.6167987801,
-          "r2": -0.169772523824
-        },
-        {
-          "horizon": 2,
-          "rows": 64477,
-          "mae": 52.5794103101,
-          "rmse": 85.112750127,
-          "r2": -0.00626855315942
-        },
-        {
-          "horizon": 3,
-          "rows": 61112,
-          "mae": 63.3193045218,
-          "rmse": 106.295458708,
-          "r2": -0.00911444630192
-        },
-        {
-          "horizon": 4,
-          "rows": 57569,
-          "mae": 75.1482020623,
-          "rmse": 127.386407764,
-          "r2": -0.0480206482748
-        },
-        {
-          "horizon": 5,
-          "rows": 54015,
-          "mae": 88.6678256505,
-          "rmse": 150.003294581,
-          "r2": -0.100061583792
-        }
-      ],
-      "persistence_baseline": [
-        {
-          "horizon": null,
-          "rows": 305359,
-          "mae": 67.1223150456,
-          "rmse": 118.850678052,
-          "r2": -0.214051627306
-        },
-        {
-          "horizon": 1,
-          "rows": 68186,
-          "mae": 34.0207960578,
-          "rmse": 60.5197450819,
-          "r2": -0.0927325359984
-        },
-        {
-          "horizon": 2,
-          "rows": 64477,
-          "mae": 52.7650014734,
-          "rmse": 91.6940932519,
-          "r2": -0.167904614085
-        },
-        {
-          "horizon": 3,
-          "rows": 61112,
-          "mae": 69.5656663176,
-          "rmse": 117.719505342,
-          "r2": -0.237678536806
-        },
-        {
-          "horizon": 4,
-          "rows": 57569,
-          "mae": 85.9598221265,
-          "rmse": 142.164348895,
-          "r2": -0.305284131191
-        },
-        {
-          "horizon": 5,
-          "rows": 54015,
-          "mae": 103.204924558,
-          "rmse": 167.258961483,
-          "r2": -0.367710543647
-        }
-      ]
-    },
-    "excluded_dst_service_dates_in_secondary_test": [
-      "2026-10-24",
-      "2026-10-25"
-    ],
-    "python": "3.12.3",
+    "validation_best_iteration": 5850,
+    "test_iterations": null,
+    "test_results": null,
+    "excluded_dst_service_dates_in_secondary_test": null,
+    "python": "3.13.5",
     "pandas": "3.0.2",
     "numpy": "2.4.4"
   },
@@ -1583,10 +1471,10 @@
     "count": 19
   },
   "files": {
-    "canonical_directions.json": "9e2bf12f615825271d2bc9fe2a014011c25843254fbc43659e92fe6cbf25148d",
-    "golden_rows.csv.gz": "14c68bd8a4f8988625fbdb746f0a1214b64f14d8d4bbd8c5b4524dc0aaef838e",
+    "canonical_directions.json": "617fc310db696611b92c3f20120da81b45d2c8295e412d85f46aaf92a28ea667",
+    "golden_rows.csv.gz": "a8b50a24472e96f558efcbaa8e95a8e41ea9974c5de0bf30c4a66d67e3948b4e",
     "holidays.json": "63bb2ff87afbd20b61505add2d273d577b37740cf3be9dd602a450ee21d2e82b",
-    "model.txt.xz": "af78e8dceb3e1ad9ee59a699525809d8fce65f174763888e66f1476f1733952c",
-    "segment_profile.csv.gz": "96373a558cf1d2dce10337d65df2804974ccede05eef7d16992299af45aba028"
+    "model.txt.xz": "d933d408dd1d160f5f7e90c8f0d006d535ff2802c17ee56af20bbebc0c6eeb42",
+    "segment_profile.csv.gz": "da404569a2f2aa27ca4cd1abcc0b32a5c5b58c19659895b720d48780f9b1e764"
   }
 }
