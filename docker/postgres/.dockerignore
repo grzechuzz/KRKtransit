@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!pgbackrest.conf
+!start-with-backup.sh

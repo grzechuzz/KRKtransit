@@ -1,2 +1,4 @@
 *.sh text eol=lf
+scripts/*.py text eol=lf
+docker/postgres/*.conf text eol=lf
 prediction-service/bundle/*.json text eol=lf

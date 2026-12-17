@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: ${POSTGRES_BACKUP_IMAGE:-krktransit/postgres-pgbackrest:17.11-2.60.1}
+    build:
+      context: ./docker/postgres
+    pull_policy: never
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - work_mem=64MB
+      - -c
+      - jit=off
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest --stanza=krktransit archive-push %p
+      - -c
+      - archive_timeout=60s
+    volumes:
+      - type: bind
+        source: ./secrets/pgbackrest.conf
+        target: /run/secrets/pgbackrest.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs:
+      - /etc/pgbackrest/conf.d:uid=999,gid=999,mode=0700,size=1m
+      - /run/pgbackrest:uid=999,gid=999,mode=0700,size=16m
+    networks:
+      - database
+      - backup-egress
+
+networks:
+  backup-egress: {}
