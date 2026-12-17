@@ -1,0 +1,10 @@
+[Unit]
+Description=Check KRKtransit backup freshness, WAL archiving and disk space
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mpk/krktransit-prod
+ExecStart=/usr/bin/python3 scripts/backup.py check
+TimeoutStartSec=3min
+StandardOutput=journal
+StandardError=journal

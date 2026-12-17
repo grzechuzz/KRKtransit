@@ -1,0 +1,10 @@
+[Unit]
+Description=KRKtransit PostgreSQL backup to R2
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/mpk/krktransit-prod
+ExecStart=/usr/bin/python3 scripts/backup.py scheduled
+TimeoutStartSec=12h
+StandardOutput=journal
+StandardError=journal

@@ -1,0 +1,10 @@
+[Unit]
+Description=Check KRKtransit PostgreSQL backup health every ten minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+Unit=krktransit-backup-check.service
+
+[Install]
+WantedBy=timers.target
