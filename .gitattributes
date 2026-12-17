@@ -1,0 +1,2 @@
+*.sh text eol=lf
+prediction-service/bundle/*.json text eol=lf
