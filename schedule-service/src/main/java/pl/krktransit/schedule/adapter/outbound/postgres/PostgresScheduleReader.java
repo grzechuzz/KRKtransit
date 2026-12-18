@@ -30,26 +30,29 @@ import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 
 public final class PostgresScheduleReader implements ScheduleReader {
     private static final Duration RETENTION = Duration.ofHours(24);
+    private static final String PUBLISHED_FEEDS_SQL = """
+            SELECT feed_key, current_version_key FROM gtfs_schedule.feeds
+            WHERE current_version_key IS NOT NULL ORDER BY current_version_key
+            """;
     private static final String LINE_VARIANTS_SQL = """
             WITH trip_patterns AS (
-                SELECT t.version_key, t.trip_id, t.headsign, t.shape_id,
+                SELECT t.trip_id, t.headsign, t.shape_id,
                     array_agg(st.stop_id ORDER BY st.stop_sequence) AS stop_ids
-                FROM gtfs_schedule.feeds f
-                JOIN gtfs_schedule.trips t ON t.version_key = f.current_version_key
-                JOIN gtfs_schedule.routes r ON r.version_key = t.version_key AND r.route_id = t.route_id
+                FROM gtfs_schedule.routes r
+                JOIN gtfs_schedule.trips t ON t.version_key = r.version_key AND t.route_id = r.route_id
                 JOIN gtfs_schedule.stop_times st ON st.version_key = t.version_key AND st.trip_id = t.trip_id
-                WHERE r.route_short_name = ?
-                GROUP BY t.version_key, t.trip_id, t.headsign, t.shape_id
+                WHERE r.version_key = (SELECT current_version_key FROM gtfs_schedule.feeds WHERE feed_key = ?)
+                    AND r.route_short_name = ?
+                GROUP BY t.trip_id, t.headsign, t.shape_id
             ), variants AS (
-                SELECT version_key, stop_ids, count(*) AS trips_count, min(shape_id) AS shape_id
-                FROM trip_patterns GROUP BY version_key, stop_ids
+                SELECT stop_ids, count(*) AS trips_count, min(shape_id) AS shape_id
+                FROM trip_patterns GROUP BY stop_ids
             ), names AS (
-                SELECT version_key, stop_ids, coalesce(headsign, '') AS headsign, count(*) AS headsign_count
-                FROM trip_patterns GROUP BY version_key, stop_ids, coalesce(headsign, '')
+                SELECT stop_ids, coalesce(headsign, '') AS headsign, count(*) AS headsign_count
+                FROM trip_patterns GROUP BY stop_ids, coalesce(headsign, '')
             )
-            SELECT v.*, n.headsign, n.headsign_count FROM variants v JOIN names n
-                ON n.version_key = v.version_key AND n.stop_ids = v.stop_ids
-            ORDER BY v.version_key, v.stop_ids, n.headsign
+            SELECT v.*, n.headsign, n.headsign_count FROM variants v JOIN names n ON n.stop_ids = v.stop_ids
+            ORDER BY v.stop_ids, n.headsign
             """;
     private static final String LINE_STOPS_SQL = """
             SELECT stop_id, stop_name, stop_desc, stop_lat, stop_lon FROM gtfs_schedule.stops
@@ -95,12 +98,9 @@ public final class PostgresScheduleReader implements ScheduleReader {
     public List<RouteVariant> lineRouteVariants(String lineNumber) {
         try (var transaction = PostgresTransaction.read(source)) {
             var connection = transaction.connection();
-            var variants = lineVariants(connection, lineNumber);
-            var versions = new LinkedHashSet<Long>();
-            variants.keySet().forEach(key -> versions.add(key.version()));
             var result = new ArrayList<RouteVariant>();
-            for (long version : versions) {
-                result.addAll(variantsForVersion(connection, version, variants));
+            for (var feed : publishedFeeds(connection)) {
+                result.addAll(feedVariants(connection, feed, lineNumber));
             }
             return List.copyOf(result);
         } catch (SQLException failure) {
@@ -108,24 +108,35 @@ public final class PostgresScheduleReader implements ScheduleReader {
         }
     }
 
-    private List<RouteVariant> variantsForVersion(Connection connection, long version,
-                                                  Map<VariantKey, VariantProjection> variants) throws SQLException {
-        var selected = variants.entrySet().stream().filter(entry -> entry.getKey().version() == version).toList();
-        var stopIds = new LinkedHashSet<String>();
-        var shapeIds = new LinkedHashSet<String>();
-        selected.forEach(entry -> {
-            stopIds.addAll(entry.getKey().stopIds());
-            if (entry.getValue().shapeId != null) shapeIds.add(entry.getValue().shapeId);
-        });
-        return drawableVariants(selected, lineStops(connection, version, stopIds), lineShapes(connection, version, shapeIds));
+    private static List<PublishedFeed> publishedFeeds(Connection connection) throws SQLException {
+        var feeds = new ArrayList<PublishedFeed>();
+        try (var statement = connection.prepareStatement(PUBLISHED_FEEDS_SQL); var rows = statement.executeQuery()) {
+            while (rows.next()) {
+                feeds.add(new PublishedFeed(rows.getLong("feed_key"), rows.getLong("current_version_key")));
+            }
+        }
+        return feeds;
     }
 
-    private List<RouteVariant> drawableVariants(List<Map.Entry<VariantKey, VariantProjection>> variants,
+    private List<RouteVariant> feedVariants(Connection connection, PublishedFeed feed, String line) throws SQLException {
+        var variants = lineVariants(connection, feed.feedKey(), line);
+        if (variants.isEmpty()) return List.of();
+        var stopIds = new LinkedHashSet<String>();
+        var shapeIds = new LinkedHashSet<String>();
+        variants.forEach((stops, projection) -> {
+            stopIds.addAll(stops);
+            if (projection.shapeId != null) shapeIds.add(projection.shapeId);
+        });
+        return drawableVariants(variants, lineStops(connection, feed.versionKey(), stopIds),
+                lineShapes(connection, feed.versionKey(), shapeIds));
+    }
+
+    private List<RouteVariant> drawableVariants(Map<List<String>, VariantProjection> variants,
                                                 Map<String, RouteStop> stops, Map<String, List<RoutePoint>> shapes) {
         var result = new ArrayList<RouteVariant>();
-        for (var entry : variants) {
+        for (var entry : variants.entrySet()) {
             var projection = entry.getValue();
-            var ordered = entry.getKey().stopIds().stream().map(stops::get).toList();
+            var ordered = entry.getKey().stream().map(stops::get).toList();
             var points = shapes.getOrDefault(projection.shapeId, List.of());
             if (drawable(ordered, points)) {
                 result.add(new RouteVariant(ordered, projection.tripsCount, projection.headsignCounts, points));
@@ -134,21 +145,22 @@ public final class PostgresScheduleReader implements ScheduleReader {
         return result;
     }
 
-    private Map<VariantKey, VariantProjection> lineVariants(Connection connection, String line) throws SQLException {
-        var variants = new LinkedHashMap<VariantKey, VariantProjection>();
+    private Map<List<String>, VariantProjection> lineVariants(Connection connection, long feedKey, String line)
+            throws SQLException {
+        var variants = new LinkedHashMap<List<String>, VariantProjection>();
         try (var statement = connection.prepareStatement(LINE_VARIANTS_SQL)) {
-            statement.setString(1, line);
+            statement.setLong(1, feedKey);
+            statement.setString(2, line);
             try (var rows = statement.executeQuery()) {
                 while (rows.next()) {
                     var array = rows.getArray("stop_ids");
                     List<String> stops;
                     try { stops = List.of((String[]) array.getArray()); }
                     finally { array.free(); }
-                    var key = new VariantKey(rows.getLong("version_key"), stops);
-                    var projection = variants.get(key);
+                    var projection = variants.get(stops);
                     if (projection == null) {
                         projection = new VariantProjection(rows.getLong("trips_count"), rows.getString("shape_id"));
-                        variants.put(key, projection);
+                        variants.put(stops, projection);
                     }
                     projection.headsignCounts.put(rows.getString("headsign"), rows.getLong("headsign_count"));
                 }
@@ -199,7 +211,7 @@ public final class PostgresScheduleReader implements ScheduleReader {
         return stops.size() >= 2 && stops.stream().allMatch(java.util.Objects::nonNull) && points.size() >= 2;
     }
 
-    private record VariantKey(long version, List<String> stopIds) {}
+    private record PublishedFeed(long feedKey, long versionKey) {}
 
     private static final class VariantProjection {
         private final long tripsCount;

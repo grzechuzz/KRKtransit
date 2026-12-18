@@ -2,11 +2,14 @@ package pl.krktransit.schedule.adapter.outbound.postgres;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -22,6 +25,9 @@ import pl.krktransit.schedule.application.port.ScheduleWriter;
 import pl.krktransit.schedule.application.querying.LookupFailure;
 import pl.krktransit.schedule.bootstrap.MigrationCommand;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.lineroute.RoutePoint;
+import pl.krktransit.schedule.domain.lineroute.RouteStop;
+import pl.krktransit.schedule.domain.lineroute.RouteVariant;
 import pl.krktransit.schedule.domain.schedule.Route;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 import pl.krktransit.schedule.domain.schedule.ShapePoint;
@@ -68,7 +74,7 @@ class PostgresPublicationIT {
 
         assertThatThrownBy(() -> reader.currentHash(feed)).isInstanceOfSatisfying(LookupFailure.class,
                 failure -> assertThat(failure.kind()).isEqualTo(LookupFailure.Kind.UNKNOWN_FEED));
-        publication.registerFeeds(java.util.List.of(feed));
+        publication.registerFeeds(List.of(feed));
         assertThatThrownBy(() -> reader.currentHash(feed)).isInstanceOfSatisfying(LookupFailure.class,
                 failure -> assertThat(failure.kind()).isEqualTo(LookupFailure.Kind.NOT_PUBLISHED));
 
@@ -276,6 +282,28 @@ class PostgresPublicationIT {
         assertThat(reader.shape(FIRST, unchanged.scope("shape")).points()).hasSize(2);
     }
 
+    @Test
+    void lineRoutesCombineCurrentVersionsOfAllFeeds() {
+        FeedId first = uniqueFeed();
+        FeedId second = uniqueFeed();
+        FeedId unpublished = uniqueFeed();
+        var publication = new PostgresSchedulePublication(source, CLOCK);
+        publication.registerFeeds(List.of(unpublished));
+        publication.publish(first, FIRST, writer -> loadLine(writer, first, "L77", List.of("Old")));
+        publication.publish(first, SECOND, writer -> loadLine(writer, first, "L77", List.of("Centrum", "Centrum", "Zajezdnia")));
+        publication.publish(second, FIRST, writer -> loadLine(writer, second, "L77", List.of("Lotnisko")));
+
+        var reader = new PostgresScheduleReader(source, CLOCK);
+
+        assertThat(reader.lineRouteVariants("L77")).extracting(RouteVariant::tripsCount, RouteVariant::headsignCounts)
+                .containsExactly(tuple(3L, Map.of("Centrum", 2L, "Zajezdnia", 1L)), tuple(1L, Map.of("Lotnisko", 1L)));
+        assertThat(reader.lineRouteVariants("L77")).allSatisfy(variant -> {
+            assertThat(variant.stops()).extracting(RouteStop::stopName).containsExactly("A", "B");
+            assertThat(variant.points()).containsExactly(new RoutePoint(50.0, 19.0), new RoutePoint(50.1, 19.1));
+        });
+        assertThat(reader.lineRouteVariants("L78")).isEmpty();
+    }
+
     private void assertUnavailableEntities(PostgresScheduleReader reader, ScheduleHash hash, FeedId feed) {
         assertThatThrownBy(() -> reader.tripContext(hash, feed.scope("trip")))
                 .isInstanceOfSatisfying(LookupFailure.class,
@@ -310,6 +338,30 @@ class PostgresPublicationIT {
             if (duplicateTrip) {
                 receiver.accept(trip);
             }
+        });
+    }
+
+    private static void loadLine(ScheduleWriter writer, FeedId feed, String line, List<String> headsigns) {
+        writer.writeRoutes(receiver -> receiver.accept(new Route(feed.scope("route"), line)));
+        writer.writeStops(receiver -> {
+            receiver.accept(new Stop(feed.scope("a"), "A", null, null, 50.0, 19.0));
+            receiver.accept(new Stop(feed.scope("b"), "B", null, null, 50.1, 19.1));
+        });
+        writer.writeTrips(receiver -> {
+            for (int trip = 0; trip < headsigns.size(); trip++) {
+                receiver.accept(new Trip(feed.scope("trip" + trip), feed.scope("route"), "service", 0,
+                        headsigns.get(trip), feed.scope("shape")));
+            }
+        });
+        writer.writeStopTimes(receiver -> {
+            for (int trip = 0; trip < headsigns.size(); trip++) {
+                receiver.accept(new StopTime(feed.scope("trip" + trip), 1, feed.scope("a"), 36_000, 36_000));
+                receiver.accept(new StopTime(feed.scope("trip" + trip), 2, feed.scope("b"), 36_060, 36_060));
+            }
+        });
+        writer.writeShapePoints(receiver -> {
+            receiver.accept(new ShapePoint(feed.scope("shape"), 50.0, 19.0, 1));
+            receiver.accept(new ShapePoint(feed.scope("shape"), 50.1, 19.1, 2));
         });
     }
 
