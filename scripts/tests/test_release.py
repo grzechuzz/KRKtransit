@@ -398,6 +398,10 @@ class ManifestTest(unittest.TestCase):
         self.environment = patch.dict(os.environ, ENVIRONMENT)
         self.environment.start()
         self.addCleanup(self.environment.stop)
+        for name in release.RUNTIME_FILES:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((ROOT / name).read_bytes())
         for service in release.SERVICES:
             folder = self.root / service
             folder.mkdir()
@@ -408,13 +412,42 @@ class ManifestTest(unittest.TestCase):
 
     def test_complete_manifest_contains_six_immutable_images_and_no_infrastructure(self):
         output = self.root / 'release.env'
-        release.manifest(self.root, output)
+        release.manifest(self.root, output, root=self.root)
         values = dict(line.split('=', 1) for line in output.read_text().splitlines())
-        self.assertEqual(len(values), 9)
+        self.assertEqual(len(values), 10)
+        self.assertEqual(values['RELEASE_FORMAT'], '2')
+        self.assertEqual(values['RELEASE_RUNTIME_SHA256'], release.runtime_fingerprint(self.root))
         self.assertEqual(values['RELEASE_COMMIT'], SHA)
         self.assertTrue(all(values[key].endswith('@' + DIGEST) for _, key in release.SERVICES.values()))
         self.assertNotIn('POSTGRES_IMAGE', values)
         self.assertNotIn('REDIS_IMAGE', values)
+
+    def test_manifest_round_trips_through_the_deployment_parser(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'scripts'))
+        import deploy
+        destination = self.root / 'release.env'
+        release.manifest(self.root, destination, root=self.root)
+        parsed = deploy.parse_manifest(destination.read_bytes(), ENVIRONMENT['GITHUB_REPOSITORY'], ENVIRONMENT['RELEASE_TAG'])
+        self.assertEqual(release.runtime_fingerprint(self.root), parsed['runtime_sha256'])
+        self.assertEqual(SHA, parsed['commit'])
+
+    def test_runtime_hash_covers_each_runtime_file_and_excludes_secrets(self):
+        baseline = release.runtime_fingerprint(self.root)
+        (self.root / '.env').write_text('POSTGRES_PASSWORD=fixture-secret-one\n')
+        self.assertEqual(baseline, release.runtime_fingerprint(self.root))
+        (self.root / '.env').write_text('POSTGRES_PASSWORD=fixture-secret-two\n')
+        self.assertEqual(baseline, release.runtime_fingerprint(self.root))
+        for name in release.RUNTIME_FILES:
+            path = self.root / name
+            original = path.read_bytes()
+            path.write_bytes(original + b'\nchanged\n')
+            with self.subTest(name=name):
+                self.assertNotEqual(baseline, release.runtime_fingerprint(self.root))
+            path.write_bytes(original)
+        (self.root / 'docker/postgres/grants.sql').unlink()
+        with self.assertRaises(ValueError):
+            release.runtime_fingerprint(self.root)
 
     def test_incomplete_release_is_rejected(self):
         (self.root / 'schedule/image-ref.json').unlink()

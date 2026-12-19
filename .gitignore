@@ -20,6 +20,8 @@ out/
 .env.*
 !.env.example
 secrets/
+release.env
+compose.release.yaml
 *.pem
 *.key
 *.crt

@@ -8,6 +8,8 @@ secrets
 docker
 scripts
 compose.yaml
+compose.*.yaml
+release.env
 target
 */target
 **/src/test

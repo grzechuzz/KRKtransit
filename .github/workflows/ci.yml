@@ -22,7 +22,7 @@ defaults:
 
 jobs:
   release-tools:
-    name: Release tooling tests
+    name: Release and deployment tooling tests
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -32,8 +32,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Test release input selection and publication guards
-        run: python3 -m unittest discover --start-directory scripts/tests --pattern 'test_release.py' --verbose
+      - name: Test release and deployment guards
+        run: python3 -m unittest discover --start-directory scripts/tests --pattern 'test_*.py' --verbose
 
   images:
     name: Image ${{ matrix.service }}
