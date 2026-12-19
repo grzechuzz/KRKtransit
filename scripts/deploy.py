@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from release import SERVICES, TAG_PATTERN, DIGEST_PATTERN, checked
+from release import SERVICES, TAG_PATTERN, DIGEST_PATTERN, RUNTIME_FILES, checked, runtime_fingerprint
 
 
 INFRASTRUCTURE = ('postgres', 'redis')
@@ -51,11 +51,12 @@ def parse_manifest(data, repository, expected_tag, namespace=None):
         if name in values:
             raise ValueError('Duplicate release manifest field.')
         values[name] = value
-    required = {'RELEASE_FORMAT', 'RELEASE_VERSION', 'RELEASE_COMMIT',
+    required = {'RELEASE_FORMAT', 'RELEASE_VERSION', 'RELEASE_COMMIT', 'RELEASE_RUNTIME_SHA256',
                 *(key for _, key in SERVICES.values())}
-    if values.keys() != required or values['RELEASE_FORMAT'] != '1' or values['RELEASE_VERSION'] != expected_tag:
+    if values.keys() != required or values['RELEASE_FORMAT'] != '2' or values['RELEASE_VERSION'] != expected_tag:
         raise ValueError('Release manifest format, fields or version do not match.')
     checked(values['RELEASE_COMMIT'], r'[a-f0-9]{40}', 'release commit')
+    checked(values['RELEASE_RUNTIME_SHA256'], r'[a-f0-9]{64}', 'runtime configuration fingerprint')
     namespace = namespace or f'ghcr.io/{repository.lower()}'
     images = {}
     for service, (module, key) in SERVICES.items():
@@ -65,11 +66,13 @@ def parse_manifest(data, repository, expected_tag, namespace=None):
             raise ValueError(f'Unexpected image namespace for {service}.')
         checked(value.removeprefix(prefix), DIGEST_PATTERN, 'release image digest')
         images[service] = value
-    return {'version': expected_tag, 'commit': values['RELEASE_COMMIT'], 'images': images}
+    return {'version': expected_tag, 'commit': values['RELEASE_COMMIT'],
+            'runtime_sha256': values['RELEASE_RUNTIME_SHA256'], 'images': images}
 
 
 def manifest_bytes(release):
-    lines = ['RELEASE_FORMAT=1', f'RELEASE_VERSION={release["version"]}', f'RELEASE_COMMIT={release["commit"]}']
+    lines = ['RELEASE_FORMAT=2', f'RELEASE_VERSION={release["version"]}', f'RELEASE_COMMIT={release["commit"]}',
+             f'RELEASE_RUNTIME_SHA256={release["runtime_sha256"]}']
     lines.extend(f'{key}={release["images"][service]}' for service, (_, key) in SERVICES.items())
     return ('\n'.join(lines) + '\n').encode('ascii')
 
@@ -244,8 +247,7 @@ def log(message):
 
 
 def runtime_signature(config):
-    paths = ('.env', 'compose.yaml', 'compose.backup.yaml', 'docker/redis/start.sh',
-             'docker/postgres/init-roles.sh', 'docker/postgres/grants.sql')
+    paths = ('.env', *RUNTIME_FILES)
     digest = hashlib.sha256()
     for name in paths:
         data = (config.directory / name).read_bytes()
@@ -253,6 +255,13 @@ def runtime_signature(config):
             data = b'\n'.join(line for line in data.splitlines() if not line.startswith(b'COMPOSE_FILE='))
         digest.update(name.encode() + b'\0' + data + b'\0')
     return digest.hexdigest()
+
+
+def prepare_state(config):
+    for path in (config.state, config.state / 'releases'):
+        path.mkdir(parents=True, mode=0o750, exist_ok=True)
+        os.chown(path, -1, config.directory.stat().st_gid)
+        path.chmod(0o750)
 
 
 def atomic_link(path, target):
@@ -293,8 +302,9 @@ class Deployment:
             raise RuntimeError('Expected all six applications, PostgreSQL and Redis in the configured project.')
         return result
 
-    def healthy(self, snapshot):
-        if any(not item['running'] or item['health'] not in {None, 'healthy'} for item in snapshot.values()):
+    def healthy(self, snapshot, services=None):
+        if any(not snapshot[name]['running'] or snapshot[name]['health'] not in {None, 'healthy'}
+               for name in (snapshot if services is None else services)):
             raise RuntimeError('A production container is stopped or unhealthy.')
 
     def history(self, environment):
@@ -311,6 +321,7 @@ class Deployment:
         directory = root / 'releases' / uuid.uuid4().hex
         directory.mkdir(parents=True, mode=0o750)
         os.chown(directory, -1, root.stat().st_gid)
+        directory.chmod(0o750)
         write_json(directory / 'record.json', record)
         atomic_write(directory / 'release.env', manifest_bytes(record['release']))
         override = self.config.override.read_text()
@@ -341,14 +352,16 @@ class Deployment:
             if shutil.disk_usage(path).free < config.minimum_free_gib * 1024 ** 3:
                 raise RuntimeError('Insufficient free disk space for a deployment; no images were pruned.')
 
-    def preflight(self, record, snapshot):
-        self.healthy(snapshot)
+    def preflight(self, record, snapshot, operation):
+        self.healthy(snapshot, INFRASTRUCTURE)
         if record['signature'] != runtime_signature(self.config):
             raise RuntimeError('Compose configuration or runtime environment changed; review and bootstrap locally before deploying images.')
         for service in SERVICES:
             image = json.loads(self.commands.docker('image', 'inspect', record['release']['images'][service]))[0]['Id']
             if image != snapshot[service]['image']:
                 raise RuntimeError('Running application images differ from the active release; review locally.')
+        if operation == 'rollback':
+            return
         self.disk_guard()
         self.commands.execute(['/usr/bin/python3', '-I', str(self.config.backup_script), 'check',
                                '--directory', str(self.config.directory), '--project', self.config.project],
@@ -365,7 +378,8 @@ class Deployment:
         changed = []
         for service in ORDER:
             image = json.loads(self.commands.docker('image', 'inspect', release['images'][service]))[0]['Id']
-            if snapshot[service]['image'] != image or snapshot[service]['hash'] != hashes[service]:
+            if (snapshot[service]['image'] != image or snapshot[service]['hash'] != hashes[service]
+                    or not snapshot[service]['running'] or snapshot[service]['health'] not in {None, 'healthy'}):
                 changed.append(service)
         return changed
 
@@ -417,11 +431,12 @@ class Deployment:
     def update(self, environment, changed):
         for service in changed:
             self.commands.compose(environment, 'up', '--detach', '--no-deps', '--no-build', '--pull', 'never',
-                                  '--wait', '--wait-timeout', str(self.config.wait_seconds), service,
+                                  '--force-recreate', '--wait', '--wait-timeout', str(self.config.wait_seconds), service,
                                   timeout=self.config.wait_seconds + 60)
 
     def bootstrap(self):
         config = self.config
+        prepare_state(config)
         if (config.state / 'pending.json').exists():
             raise RuntimeError('An interrupted deployment needs local recovery before bootstrap.')
         before = self.snapshot()
@@ -432,7 +447,8 @@ class Deployment:
         for service, (module, _) in SERVICES.items():
             images[service] = f'krktransit/rollback/{module}:{suffix}'
             self.commands.docker('image', 'tag', before[service]['image'], images[service])
-        release = dict(version='bootstrap-' + suffix, commit='0' * 40, images=images)
+        release = dict(version='bootstrap-' + suffix, commit='0' * 40,
+                       runtime_sha256=runtime_fingerprint(config.directory), images=images)
         record = dict(release=release, signature=runtime_signature(config))
         bundle = self.bundle(record)
         environment = bundle / 'release.env'
@@ -465,7 +481,7 @@ class Deployment:
             if (config.state / 'pending.json').exists():
                 raise RuntimeError('A previous deployment is incomplete; local operator review is required.')
             before = self.snapshot()
-            self.preflight(record, before)
+            self.preflight(record, before, operation)
             if self.history(config.state / 'current' / 'release.env') != record['history']:
                 raise RuntimeError('Database schema differs from the active release record; review locally.')
             if operation == 'rollback':
@@ -475,13 +491,16 @@ class Deployment:
                 release = target['release']
             else:
                 release = fetch_release(config.repository, tag)
+            if release['runtime_sha256'] != runtime_fingerprint(config.directory):
+                raise RuntimeError('Release runtime configuration differs from the server; update the reviewed runtime files and bootstrap locally before deploying images.')
             candidate = self.bundle(dict(release=release, signature=record['signature'], history=record['history']))
             environment = candidate / 'release.env'
             hashes = self.configuration(environment, before)
             if operation == 'plan':
                 changed = [name for name in ORDER if release['images'][name] != record['release']['images'][name]
-                           or hashes[name] != before[name]['hash']]
-                log(json.dumps(dict(version=release['version'], image_or_config_changes=changed,
+                           or hashes[name] != before[name]['hash'] or not before[name]['running']
+                           or before[name]['health'] not in {None, 'healthy'}]
+                log(json.dumps(dict(version=release['version'], application_updates=changed,
                                     migration_checks=[name for name in changed if name in MIGRATORS],
                                     infrastructure_restarts=[])))
                 return
@@ -601,11 +620,7 @@ def install(args):
     config = Config(directory=directory, state=Path('/var/lib/krktransit-deploy'), project=args.project,
                     repository=args.repository, override=INSTALL_DIRECTORY / 'compose.deploy.yaml',
                     backup_script=INSTALL_DIRECTORY / 'backup.py', docker_config=docker_config)
-    config.state.mkdir(mode=0o750, exist_ok=True)
-    operator_gid = directory.stat().st_gid
-    os.chown(config.state, 0, operator_gid)
-    (config.state / 'releases').mkdir(mode=0o750, exist_ok=True)
-    os.chown(config.state / 'releases', 0, operator_gid)
+    prepare_state(config)
     token = getpass.getpass('Dedicated GHCR read:packages token (stored only on this VPS): ')
     if not token or '\n' in token:
         raise ValueError('Expected a nonempty GHCR token.')

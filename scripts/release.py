@@ -28,6 +28,8 @@ NAMESPACE = {'m': 'http://maven.apache.org/POM/4.0.0'}
 TAG_PATTERN = r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?'
 DIGEST_PATTERN = r'sha256:[a-f0-9]{64}'
 PLATFORM = 'linux/amd64'
+RUNTIME_FILES = ('compose.yaml', 'compose.backup.yaml', 'docker/redis/start.sh',
+                 'docker/postgres/init-roles.sh', 'docker/postgres/grants.sql')
 
 
 def checked(value, pattern, description):
@@ -357,7 +359,17 @@ def record(service, source_hash, digest, directory):
     print(f'{service}: packaging smoke check passed; {reference}')
 
 
-def manifest(directory, destination):
+def runtime_fingerprint(root):
+    digest = hashlib.sha256()
+    for name in RUNTIME_FILES:
+        path = root / name
+        if path.is_symlink() or not path.is_file():
+            raise ValueError(f'Runtime inputs must be regular files: {name}.')
+        digest.update(name.encode() + b'\0' + path.read_bytes() + b'\0')
+    return digest.hexdigest()
+
+
+def manifest(directory, destination, root=Path('.')):
     records = {}
     for path in directory.rglob('image-ref.json'):
         item = json.loads(path.read_text())
@@ -371,7 +383,8 @@ def manifest(directory, destination):
         records[service] = item
     if records.keys() != SERVICES.keys():
         raise ValueError('A release requires all six application images.')
-    lines = ['RELEASE_FORMAT=1', f'RELEASE_VERSION={version()}', f'RELEASE_COMMIT={commit()}']
+    lines = ['RELEASE_FORMAT=2', f'RELEASE_VERSION={version()}', f'RELEASE_COMMIT={commit()}',
+             f'RELEASE_RUNTIME_SHA256={runtime_fingerprint(root)}']
     lines.extend(f'{key}={image(service)}@{records[service]["digest"]}'
                  for service, (_, key) in SERVICES.items())
     destination.write_text('\n'.join(lines) + '\n', encoding='utf-8')
