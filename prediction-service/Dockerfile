@@ -1,4 +1,4 @@
-FROM python:3.13.18-slim AS stubs
+FROM python:3.13.18-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS stubs
 WORKDIR /repo
 COPY prediction-contracts/src/main/proto prediction-contracts/src/main/proto
 COPY stop-events-contracts/src/main/proto stop-events-contracts/src/main/proto
@@ -8,11 +8,11 @@ RUN grep '^grpcio-tools==' prediction-service/requirements-dev.txt > /tmp/tools.
     && pip install --no-cache-dir --requirement /tmp/tools.txt \
     && python prediction-service/generate_stubs.py
 
-FROM python:3.13.18-slim AS dependencies
+FROM python:3.13.18-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534 AS dependencies
 COPY prediction-service/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --prefix=/install --requirement /tmp/requirements.txt
 
-FROM python:3.13.18-slim
+FROM python:3.13.18-slim@sha256:608ead88b4be5e5f73e861b3fc7cc07076c9565a907051140a252e4d7be36534
 RUN apt-get update && apt-get install --yes --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 app && useradd --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
     && install -d -o app -g app /data
