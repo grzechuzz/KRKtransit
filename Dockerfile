@@ -13,7 +13,9 @@ COPY live-vehicles-contracts live-vehicles-contracts
 COPY live-vehicles-service live-vehicles-service
 COPY prediction-contracts prediction-contracts
 COPY public-api-service public-api-service
+ARG IMAGE_REBUILD_EPOCH=0
 RUN --mount=type=cache,id=krktransit-maven,target=/root/.m2,sharing=locked \
+    test -n "$IMAGE_REBUILD_EPOCH" && \
     mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true \
         --projects "$SERVICE" --also-make package
 RUN java -Djarmode=tools -jar "$SERVICE/target/$SERVICE-0.1.0.jar" extract --layers \

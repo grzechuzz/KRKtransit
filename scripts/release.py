@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -147,20 +148,43 @@ def guard(timeout):
         time.sleep(min(15, max(0, deadline - time.monotonic())))
 
 
+def coordinate(value, project_group, parent_group):
+    aliases = {'project.groupId': project_group, 'pom.groupId': project_group,
+               'project.parent.groupId': parent_group, 'pom.parent.groupId': parent_group}
+    def replace(match):
+        if match[1] not in aliases:
+            raise ValueError(f'Unsupported Maven coordinate property: {match[1]}.')
+        return aliases[match[1]]
+    expanded = re.sub(r'\$\{([^}]+)\}', replace, value or '')
+    return checked(expanded, r'[A-Za-z0-9_.-]+', 'Maven coordinate')
+
+
 def reactor():
     root = ET.parse('pom.xml').getroot()
+    root_group = coordinate(root.findtext('m:groupId', namespaces=NAMESPACE)
+                            or root.findtext('m:parent/m:groupId', namespaces=NAMESPACE), '', '')
     modules = [checked(node.text, r'[a-z][a-z0-9-]*', 'Maven module')
                for node in root.findall('m:modules/m:module', NAMESPACE)]
-    dependencies = {}
+    projects, groups, parents = {}, {}, {}
     for module in modules:
         pom = ET.parse(Path(module) / 'pom.xml').getroot()
         if pom.findtext('m:artifactId', namespaces=NAMESPACE) != module:
             raise ValueError('Maven module directories must match their artifact IDs.')
-        dependencies[module] = {
-            node.findtext('m:artifactId', namespaces=NAMESPACE)
-            for node in pom.findall('.//m:dependencies/m:dependency', NAMESPACE)
-            if node.findtext('m:groupId', namespaces=NAMESPACE) == 'pl.krktransit'
-        }
+        projects[module] = pom
+        parents[module] = coordinate(pom.findtext('m:parent/m:groupId', namespaces=NAMESPACE)
+                                     or root_group, root_group, root_group)
+        groups[module] = coordinate(pom.findtext('m:groupId', namespaces=NAMESPACE)
+                                    or parents[module], root_group, parents[module])
+    local = {(groups[module], module): module for module in modules}
+    dependencies = {module: set() for module in modules}
+    for module, pom in projects.items():
+        for node in pom.findall('.//m:dependencies/m:dependency', NAMESPACE):
+            group = coordinate(node.findtext('m:groupId', namespaces=NAMESPACE), groups[module], parents[module])
+            artifact = coordinate(node.findtext('m:artifactId', namespaces=NAMESPACE), groups[module], parents[module])
+            if (group, artifact) in local:
+                dependencies[module].add(local[group, artifact])
+            elif group in groups.values():
+                raise ValueError(f'Unknown local Maven dependency: {group}:{artifact}.')
     return dependencies
 
 
@@ -176,21 +200,66 @@ def closure(module, dependencies):
     return selected
 
 
+def copy_sources(dockerfile):
+    stages, sources, stage_count = set(), set(), 0
+    for raw in Path(dockerfile).read_text().replace('\\\n', ' ').splitlines():
+        line = raw.strip()
+        parts = line.split(maxsplit=1)
+        if not parts or parts[0].startswith('#'):
+            continue
+        instruction, body = parts[0], parts[1] if len(parts) == 2 else ''
+        if instruction.upper() == 'FROM':
+            stages.add(str(stage_count))
+            stage_count += 1
+            match = re.search(r'\sAS\s+(\S+)$', body, re.IGNORECASE)
+            if match:
+                stages.add(match[1])
+        elif instruction.upper() == 'ADD':
+            raise ValueError('ADD requires an explicit release input policy; use tracked local COPY sources.')
+        elif instruction.upper() == 'COPY':
+            from_stage = None
+            while body.startswith('--'):
+                flag, separator, body = body.partition(' ')
+                if not separator:
+                    raise ValueError('Invalid Docker COPY instruction.')
+                if flag.startswith('--from='):
+                    from_stage = flag.removeprefix('--from=')
+                body = body.lstrip()
+            if from_stage is not None:
+                if from_stage not in stages:
+                    raise ValueError('External COPY stages require an explicit release input policy.')
+                continue
+            entries = json.loads(body) if body.startswith('[') else shlex.split(body)
+            if len(entries) < 2:
+                raise ValueError('COPY must have a source and destination.')
+            for entry in entries[:-1]:
+                if not isinstance(entry, str) or re.search(r'[$*?\[\]]', entry) or Path(entry).is_absolute() or '..' in Path(entry).parts:
+                    raise ValueError('Release COPY sources must be literal relative paths.')
+                sources.add(Path(entry).as_posix())
+    return sources
+
+
 def inputs(service):
     module = SERVICES[service][0]
     paths = {'.dockerignore', '.github/workflows/release.yml', 'scripts/release.py'}
     if service == 'prediction':
-        paths.update({'prediction-service', 'prediction-contracts/src/main/proto',
-                      'stop-events-contracts/src/main/proto'})
+        paths.add('prediction-service/Dockerfile')
+        paths.update(copy_sources('prediction-service/Dockerfile'))
     else:
         dependencies = reactor()
+        sources = copy_sources('Dockerfile')
+        if not dependencies.keys() <= sources:
+            raise ValueError('The Java Dockerfile must copy every reactor module.')
         paths.update({'Dockerfile', 'pom.xml'})
+        paths.update(sources - dependencies.keys())
         paths.update(f'{item}/pom.xml' for item in dependencies)
         paths.update(closure(module, dependencies))
     listed = run('git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z',
                  '--', *sorted(paths), capture_output=True).stdout.split('\0')
-    files = sorted({path for path in listed if path and not any(part in {
-        'target', '__pycache__', '.pytest_cache',
+    files = sorted({path for path in listed if path and Path(path).parts[0] != 'target'
+                    and not (len(Path(path).parts) > 1 and Path(path).parts[1] == 'target')
+                    and not any(part in {
+        '__pycache__', '.pytest_cache',
     } for part in Path(path).parts) and '/src/test/' not in path
                     and not path.startswith(('prediction-service/tests/', 'prediction-service/data/'))
                     and not path.endswith('.log')})
@@ -216,9 +285,13 @@ def plan(epoch):
     checked(epoch, r'[A-Za-z0-9_.-]{1,64}', 'image rebuild epoch')
     matrix = []
     for service, (module, _) in SERVICES.items():
+        build_args = [f'IMAGE_REBUILD_EPOCH={epoch}']
+        if service != 'prediction':
+            build_args.append(f'SERVICE={module}')
         matrix.append({'service': service, 'image': image(service),
                        'dockerfile': 'prediction-service/Dockerfile' if service == 'prediction' else 'Dockerfile',
-                       'build_args': '' if service == 'prediction' else f'SERVICE={module}',
+                       'build_args': '\n'.join(build_args),
+                       'cache': f'{image(service)}:buildcache-{epoch}',
                        'fingerprint': fingerprint(service, epoch)})
     output('matrix', json.dumps({'include': matrix}, separators=(',', ':')))
     print(json.dumps(matrix, indent=2))

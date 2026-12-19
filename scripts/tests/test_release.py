@@ -1,5 +1,6 @@
 import contextlib
 import importlib.util
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -84,10 +85,76 @@ class ImageInputsTest(unittest.TestCase):
         self.assert_changes('prediction-service/bundle/model.txt', {'prediction'})
 
     def test_java_base_or_recipe_change_rebuilds_java_images(self):
-        self.assert_changes('Dockerfile', set(release.SERVICES) - {'prediction'})
+        before = self.fingerprints()
+        self.write('Dockerfile', (self.root / 'Dockerfile').read_bytes() + b'\nARG RECIPE_CHANGE=1\n')
+        after = self.fingerprints()
+        self.assertEqual({name for name in before if before[name] != after[name]},
+                         set(release.SERVICES) - {'prediction'})
 
     def test_python_base_or_recipe_change_only_rebuilds_prediction(self):
-        self.assert_changes('prediction-service/Dockerfile', {'prediction'})
+        before = self.fingerprints()
+        path = 'prediction-service/Dockerfile'
+        self.write(path, (self.root / path).read_bytes() + b'\nENV RECIPE_CHANGE=1\n')
+        after = self.fingerprints()
+        self.assertEqual({name for name in before if before[name] != after[name]}, {'prediction'})
+
+    def test_java_package_named_target_is_a_build_input(self):
+        self.assert_changes('public-api-service/src/main/java/pl/krktransit/target/Endpoint.java', {'public-api'})
+
+    def test_source_resource_named_target_is_a_build_input(self):
+        self.assert_changes('prediction-service/src/krktransit_prediction/target/config.json', {'prediction'})
+
+    def test_standard_maven_group_aliases_preserve_contract_dependencies(self):
+        path = 'realtime-ingestion-service/pom.xml'
+        original = (self.root / path).read_bytes()
+        source = 'realtime-contracts/src/main/proto/fixture.proto'
+        for alias in ('project.groupId', 'pom.groupId', 'project.parent.groupId', 'pom.parent.groupId'):
+            pom = ET.fromstring(original)
+            for dependency in pom.findall('.//m:dependencies/m:dependency', release.NAMESPACE):
+                group = dependency.find('m:groupId', release.NAMESPACE)
+                if group.text == 'pl.krktransit':
+                    group.text = '${' + alias + '}'
+            self.write(path, ET.tostring(pom))
+            self.write(source, 'original contract')
+            with self.subTest(alias=alias):
+                self.assert_changes(source, {'ingestion', 'live-vehicles', 'stop-events'})
+
+    def test_unknown_maven_coordinate_property_fails_instead_of_skipping_dependencies(self):
+        path = 'realtime-ingestion-service/pom.xml'
+        pom = ET.parse(self.root / path).getroot()
+        for dependency in pom.findall('.//m:dependencies/m:dependency', release.NAMESPACE):
+            group = dependency.find('m:groupId', release.NAMESPACE)
+            if group.text == 'pl.krktransit':
+                group.text = '${unresolved.group}'
+        self.write(path, ET.tostring(pom))
+        with self.assertRaisesRegex(ValueError, 'Unsupported Maven coordinate property'):
+            release.fingerprint('ingestion', '0')
+
+    def test_new_java_copy_source_is_automatically_fingerprinted(self):
+        self.write('Dockerfile', (self.root / 'Dockerfile').read_bytes() + b'\nCOPY extra-config /extra-config\n')
+        self.write('extra-config', 'original')
+        self.assert_changes('extra-config', set(release.SERVICES) - {'prediction'})
+
+    def test_new_python_json_copy_source_is_automatically_fingerprinted(self):
+        path = 'prediction-service/Dockerfile'
+        self.write(path, (self.root / path).read_bytes() + b'\nCOPY ["extra-config", "/extra-config"]\n')
+        self.write('extra-config', 'original')
+        self.assert_changes('extra-config', {'prediction'})
+
+    def test_unsupported_external_copy_and_wildcard_sources_fail_closed(self):
+        path = 'prediction-service/Dockerfile'
+        original = (self.root / path).read_bytes()
+        for instruction in (b'COPY --from=external:latest /file /file', b'COPY extra-*.json /extra/'):
+            self.write(path, original + b'\n' + instruction + b'\n')
+            with self.subTest(instruction=instruction), self.assertRaises(ValueError):
+                release.fingerprint('prediction', '0')
+
+    def test_missing_java_copy_module_is_rejected(self):
+        path = 'Dockerfile'
+        content = (self.root / path).read_text().replace('COPY realtime-contracts realtime-contracts\n', '')
+        self.write(path, content)
+        with self.assertRaisesRegex(ValueError, 'every reactor module'):
+            release.fingerprint('ingestion', '0')
 
     def test_module_descriptor_changes_invalidate_java_reactor(self):
         path = 'schedule-core/pom.xml'
@@ -236,6 +303,21 @@ class ReleaseGateTest(unittest.TestCase):
 
 
 class RegistryTest(unittest.TestCase):
+    def test_epoch_reaches_docker_arguments_and_has_its_own_registry_cache(self):
+        matrices = []
+        with patch.dict(os.environ, ENVIRONMENT), patch.object(release, 'fingerprint', return_value='f' * 64):
+            for epoch in ('0', 'security-refresh-1'):
+                with patch.object(release, 'output') as output, patch('sys.stdout', new_callable=StringIO):
+                    release.plan(epoch)
+                matrix = json.loads(output.call_args.args[1])['include']
+                self.assertEqual(len(matrix), 6)
+                for item in matrix:
+                    args = dict(line.split('=', 1) for line in item['build_args'].splitlines())
+                    self.assertEqual(args['IMAGE_REBUILD_EPOCH'], epoch)
+                    self.assertTrue(item['cache'].endswith(':buildcache-' + epoch))
+                matrices.append({item['service']: item['cache'] for item in matrix})
+        self.assertTrue(all(matrices[0][name] != matrices[1][name] for name in release.SERVICES))
+
     def test_first_publication_skips_registry_cache_lookup_for_a_missing_package(self):
         with patch.dict(os.environ, ENVIRONMENT), patch.object(release, 'package_exists', return_value=False), \
                 patch.object(release, 'inspect') as inspect, patch.object(release, 'output') as output:
