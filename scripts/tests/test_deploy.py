@@ -1,0 +1,353 @@
+import copy
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS))
+import deploy
+
+
+REPOSITORY = 'example/transit'
+TAG = 'v0.1.0-rc.1'
+
+
+def release(tag=TAG, number='a'):
+    return dict(version=tag, commit='a' * 40,
+                images={service: f'ghcr.io/{REPOSITORY}/{module}@sha256:{number * 64}'
+                        for service, (module, _) in deploy.SERVICES.items()})
+
+
+def snapshot():
+    return {name: dict(id=name + '-container', image=name + '-image', hash=name + '-hash',
+                       started='before', running=True, health=None if name == 'ingestion' else 'healthy',
+                       restarts=0, ports={}) for name in (*deploy.SERVICES, *deploy.INFRASTRUCTURE)}
+
+
+class ManifestTests(unittest.TestCase):
+    def test_round_trip(self):
+        expected = release()
+        self.assertEqual(expected, deploy.parse_manifest(deploy.manifest_bytes(expected), REPOSITORY, TAG))
+
+    def test_rejects_missing_extra_duplicate_and_shell_fields(self):
+        valid = deploy.manifest_bytes(release())
+        variants = [valid.split(b'\n', 1)[1], valid + b'EXTRA=yes\n', valid + b'RELEASE_FORMAT=1\n',
+                    valid.replace(b'RELEASE_FORMAT=1', b'RELEASE_FORMAT=$(id)'), valid + b'\n',
+                    valid.replace(b'RELEASE_COMMIT=' + b'a' * 40, b'RELEASE_COMMIT=main')]
+        for value in variants:
+            with self.subTest(value=value[:40]), self.assertRaises((ValueError, UnicodeError)):
+                deploy.parse_manifest(value, REPOSITORY, TAG)
+
+    def test_requires_exact_tag_and_all_expected_digest_namespaces(self):
+        for value in ('ghcr.io/attacker/image@sha256:' + 'b' * 64,
+                      'ghcr.io/example/transit/prediction-service:latest',
+                      'ghcr.io/example/transit/prediction-service@sha256:' + 'z' * 64):
+            data = release()
+            data['images']['prediction'] = value
+            with self.assertRaises(ValueError):
+                deploy.parse_manifest(deploy.manifest_bytes(data), REPOSITORY, TAG)
+        with self.assertRaises(ValueError):
+            deploy.parse_manifest(deploy.manifest_bytes(release()), REPOSITORY, 'v1.0.0')
+
+    def test_size_ascii_and_nonbytes(self):
+        for data in (b'a' * 16385, b'\xff', 'not bytes'):
+            with self.assertRaises(ValueError):
+                deploy.parse_manifest(data, REPOSITORY, TAG)
+
+    def github(self, mutate=None):
+        manifest = deploy.manifest_bytes(release())
+        metadata = dict(tag_name=TAG, draft=False, published_at='date',
+                        assets=[dict(name='release.env', digest='sha256:' + hashlib.sha256(manifest).hexdigest())])
+        responses = [metadata, manifest, {'object': {'type': 'commit', 'sha': 'a' * 40}}, {'status': 'ahead'}]
+        if mutate:
+            mutate(responses)
+        return [item if isinstance(item, bytes) else json.dumps(item).encode() for item in responses]
+
+    def test_download_verifies_published_asset_tag_commit_and_main(self):
+        with patch.object(deploy, 'public_request', side_effect=self.github()):
+            self.assertEqual(release(), deploy.fetch_release(REPOSITORY, TAG))
+        for mutate in (lambda r: r[0].update(draft=True),
+                       lambda r: r[0]['assets'][0].update(digest='sha256:' + 'f' * 64),
+                       lambda r: r[2]['object'].update(sha='b' * 40),
+                       lambda r: r[3].update(status='diverged')):
+            with self.subTest(mutate=mutate), patch.object(deploy, 'public_request', side_effect=self.github(mutate)), self.assertRaises(ValueError):
+                deploy.fetch_release(REPOSITORY, TAG)
+
+    def test_annotated_tag(self):
+        values = self.github()
+        values[2] = json.dumps({'object': {'type': 'tag', 'sha': 'b' * 40}}).encode()
+        values.insert(3, json.dumps({'object': {'type': 'commit', 'sha': 'a' * 40}}).encode())
+        with patch.object(deploy, 'public_request', side_effect=values):
+            self.assertEqual(release(), deploy.fetch_release(REPOSITORY, TAG))
+
+
+class SSHTests(unittest.TestCase):
+    def test_remote_operations_reject_shell_and_excess_arguments(self):
+        self.assertEqual('deploy ' + TAG, deploy.remote_command('deploy', TAG))
+        self.assertEqual('rollback', deploy.remote_command('rollback'))
+        for operation, tag in (('bash', ''), ('deploy', ''), ('deploy', 'v1.0.0; id'), ('deploy', '$(id)'),
+                               ('rollback', TAG), ('status', 'anything')):
+            with self.subTest(operation=operation, tag=tag), self.assertRaises(ValueError):
+                deploy.remote_command(operation, tag)
+
+    def test_client_pins_host_key_and_destroys_temporary_identity(self):
+        environment = dict(DEPLOY_HOST='example.test', DEPLOY_USER='deploy', DEPLOY_PORT='2222',
+                           DEPLOY_HOST_KEY='ssh-ed25519 YWJj',
+                           DEPLOY_SSH_KEY='-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n')
+        paths = []
+
+        def run(arguments, **kwargs):
+            key = Path(arguments[arguments.index('-i') + 1])
+            paths.append(key)
+            self.assertEqual(0o600, key.stat().st_mode & 0o777)
+            self.assertIn('StrictHostKeyChecking=yes', arguments)
+            self.assertIn('HostKeyAlias=krktransit-production', arguments)
+            self.assertNotIn('StrictHostKeyChecking=no', arguments)
+            self.assertEqual('deploy ' + TAG, arguments[-1])
+            self.assertEqual(subprocess.DEVNULL, kwargs['stdin'])
+        with patch.object(deploy.subprocess, 'run', side_effect=run):
+            deploy.ssh_client('deploy', TAG, environment)
+        self.assertFalse(paths[0].exists())
+        for name, value in (('DEPLOY_HOST', '-oProxyCommand=bad'), ('DEPLOY_USER', 'root;id'),
+                            ('DEPLOY_PORT', '70000'), ('DEPLOY_HOST_KEY', 'anything'),
+                            ('DEPLOY_SSH_KEY', 'password')):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                deploy.ssh_client('deploy', TAG, dict(environment, **{name: value}))
+
+    def test_forced_dispatch_rejects_extra_words_before_starting_a_worker(self):
+        with patch.object(deploy, 'require_root'), patch.dict(os.environ, SSH_ORIGINAL_COMMAND='deploy v1.0.0 bash'), patch.object(deploy.subprocess, 'run') as run:
+            with self.assertRaises(ValueError):
+                deploy.dispatch_ssh()
+            run.assert_not_called()
+
+
+class StateTests(unittest.TestCase):
+    def test_commands_use_explicit_env_files_backup_override_and_local_daemon(self):
+        root = Path('/fixture')
+        config = deploy.Config(root, root / 'state', 'fixture', REPOSITORY, root / 'override', root / 'backup', root / 'docker')
+        with patch.dict(os.environ, DOCKER_CONTEXT='hostile', COMPOSE_FILE='bad.yaml', PUBLIC_API_IMAGE='bad-image'):
+            commands = deploy.Commands(config)
+        with patch.object(commands, 'execute', return_value='') as execute:
+            commands.compose(root / 'release.env', 'config', '--hash', '*')
+        args = execute.call_args.args[0]
+        self.assertIn('unix:///var/run/docker.sock', args)
+        for value in (str(root / '.env'), str(root / 'release.env'), str(root / 'compose.backup.yaml'), str(root / 'override')):
+            self.assertIn(value, args)
+        self.assertNotIn('DOCKER_CONTEXT', commands.environment)
+        self.assertNotIn('COMPOSE_FILE', commands.environment)
+        self.assertNotIn('PUBLIC_API_IMAGE', commands.environment)
+
+    def test_signature_detects_runtime_edits_but_ignores_compose_file_selector(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            config = deploy.Config(root, root / 'state', 'fixture', REPOSITORY, root / 'override', root / 'backup', root / 'docker')
+            for path in ('.env', 'compose.yaml', 'compose.backup.yaml', 'docker/redis/start.sh',
+                         'docker/postgres/init-roles.sh', 'docker/postgres/grants.sql'):
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text('fixture\n')
+            original = deploy.runtime_signature(config)
+            (root / '.env').write_text('fixture\nCOMPOSE_FILE=compose.yaml:compose.backup.yaml:compose.release.yaml\n')
+            self.assertEqual(original, deploy.runtime_signature(config))
+            (root / 'compose.backup.yaml').write_text('changed')
+            self.assertNotEqual(original, deploy.runtime_signature(config))
+
+    def test_atomic_private_files_and_exclusive_lock(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            deploy.atomic_write(root / 'value', b'a')
+            deploy.atomic_write(root / 'value', b'b')
+            self.assertEqual(b'b', (root / 'value').read_bytes())
+            self.assertEqual(0o600, (root / 'value').stat().st_mode & 0o777)
+            with deploy.deployment_lock(root):
+                with self.assertRaises(RuntimeError):
+                    with deploy.deployment_lock(root):
+                        pass
+            with deploy.deployment_lock(root):
+                pass
+
+    def test_subprocess_failure_withholds_sensitive_output(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            config = deploy.Config(root, root / 'state', 'test', REPOSITORY, root / 'override', root / 'backup', root / 'docker')
+            with self.assertRaises(deploy.CommandFailure) as error:
+                deploy.Commands(config).execute([sys.executable, '-c', 'print("SECRET_RUNTIME_VALUE"); raise SystemExit(4)'])
+            self.assertNotIn('SECRET_RUNTIME_VALUE', str(error.exception))
+            with self.assertRaises(deploy.CommandFailure):
+                deploy.Commands(config).execute([sys.executable, '-c', 'import time; time.sleep(20)'], timeout=0.02)
+
+
+class FakeCommands:
+    def __init__(self):
+        self.images = {}
+        self.calls = []
+        self.fail_one_shot = False
+
+    def docker(self, *args, **kwargs):
+        self.calls.append(('docker', args))
+        if args[:2] == ('image', 'inspect'):
+            return json.dumps([{'Id': self.images[args[2]]}])
+        if args[:2] == ('ps', '--all'):
+            return 'owned-id'
+        return ''
+
+    def compose(self, environment, *args, **kwargs):
+        self.calls.append(('compose', args))
+        if args[0] == 'run' and self.fail_one_shot:
+            raise deploy.CommandFailure('Migration failed.')
+        return ''
+
+
+class DeploymentTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        root = Path(self.temporary.name)
+        self.config = deploy.Config(root, root / 'state', 'test-deploy', REPOSITORY,
+                                    SCRIPTS.parent / 'compose.deploy.yaml', root / 'backup.py', root / 'docker', stability_seconds=0)
+        self.config.state.mkdir()
+        self.commands = FakeCommands()
+        self.deployment = deploy.Deployment(self.config, self.commands)
+        self.before = snapshot()
+        self.history = {'schedule': [], 'stop-events': []}
+        self.record = dict(release=release('v0.0.1'), signature='signature', history=self.history)
+        for service in deploy.SERVICES:
+            self.commands.images[self.record['release']['images'][service]] = self.before[service]['image']
+        self.deployment.commit(self.deployment.bundle(self.record))
+        self.patches = [patch.object(self.deployment, 'snapshot', return_value=copy.deepcopy(self.before)),
+                        patch.object(self.deployment, 'preflight'),
+                        patch.object(self.deployment, 'configuration', return_value={s: v['hash'] for s, v in self.before.items()}),
+                        patch.object(self.deployment, 'history', side_effect=lambda _: copy.deepcopy(self.history)),
+                        patch.object(self.deployment, 'disk_guard'), patch.object(self.deployment, 'probe')]
+        for item in self.patches:
+            item.start()
+            self.addCleanup(item.stop)
+        self.logs = patch.object(deploy, 'log').start()
+        self.addCleanup(patch.stopall)
+
+    def target(self, services=()):
+        target = release('v0.1.0')
+        for service in services:
+            target['images'][service] = target['images'][service].replace('a' * 64, 'b' * 64)
+            self.commands.images[target['images'][service]] = service + '-new-image'
+        return target
+
+    def execute(self, target, operation='deploy'):
+        with patch.object(deploy, 'fetch_release', return_value=target):
+            self.deployment.run(operation, target['version'] if operation != 'rollback' else '')
+
+    def updates(self):
+        return [args[-1] for kind, args in self.commands.calls if kind == 'compose' and args[0] == 'up']
+
+    def test_noop_release_restarts_no_service(self):
+        self.execute(self.target())
+        self.assertEqual([], self.updates())
+        self.assertEqual('v0.1.0', self.deployment.current()['release']['version'])
+        self.assertFalse((self.config.state / 'pending.json').exists())
+
+    def test_api_change_leaves_collector_and_infrastructure_untouched(self):
+        self.execute(self.target(('public-api',)))
+        self.assertEqual(['public-api'], self.updates())
+        for kind, args in self.commands.calls:
+            if kind == 'compose' and args[0] == 'up':
+                for required in ('--no-deps', '--no-build', '--wait', 'never'):
+                    self.assertIn(required, args)
+        self.assertEqual(self.record, json.loads((self.config.state / 'previous' / 'record.json').read_text()))
+
+    def test_migrations_use_matching_images_then_grants(self):
+        self.execute(self.target(('schedule', 'stop-events')))
+        jobs = [args[-1] for kind, args in self.commands.calls if kind == 'compose' and args[0] == 'run']
+        self.assertEqual(['schedule-migrate', 'stop-events-migrate', 'database-grants'], jobs)
+        self.assertEqual(['schedule', 'stop-events'], self.updates())
+        self.assertEqual(3, len([1 for kind, args in self.commands.calls if kind == 'docker' and args[0] == 'rm']))
+
+    def test_failed_migration_blocks_application_updates_and_cleans_job(self):
+        self.commands.fail_one_shot = True
+        with self.assertRaises(RuntimeError):
+            self.execute(self.target(('schedule',)))
+        self.assertEqual([], self.updates())
+        self.assertEqual(self.record, self.deployment.current())
+        self.assertFalse((self.config.state / 'pending.json').exists())
+        self.assertTrue(any(kind == 'docker' and args[0] == 'rm' for kind, args in self.commands.calls))
+
+    def test_failed_health_rolls_back_images_if_schema_is_unchanged(self):
+        with patch.object(self.deployment, 'check_result', side_effect=[RuntimeError('Unhealthy.'), None]), self.assertRaises(RuntimeError):
+            self.execute(self.target(('public-api',)))
+        self.assertEqual(['public-api', 'public-api'], self.updates())
+        self.assertEqual(self.record, self.deployment.current())
+        self.assertFalse((self.config.state / 'pending.json').exists())
+
+    def test_schema_change_disables_automatic_downgrade(self):
+        histories = [self.history, {'schedule': [{'version': '2', 'success': True}], 'stop-events': []}]
+        with patch.object(self.deployment, 'history', side_effect=[histories[0], histories[1], histories[1]]), patch.object(self.deployment, 'check_result', side_effect=RuntimeError('Unhealthy.')), self.assertRaises(RuntimeError):
+            self.execute(self.target(('schedule',)))
+        self.assertEqual(['schedule'], self.updates())
+        self.assertTrue((self.config.state / 'pending.json').exists())
+
+    def test_pending_operation_and_failed_backup_prevent_pull_or_update(self):
+        deploy.write_json(self.config.state / 'pending.json', {})
+        with self.assertRaises(RuntimeError):
+            self.execute(self.target())
+        self.assertEqual([], self.commands.calls)
+        (self.config.state / 'pending.json').unlink()
+        with patch.object(self.deployment, 'preflight', side_effect=RuntimeError('Backup stale.')), self.assertRaises(RuntimeError):
+            self.execute(self.target())
+        self.assertEqual([], self.commands.calls)
+
+    def test_plan_never_pulls_or_mutates_containers(self):
+        self.execute(self.target(('public-api',)), 'plan')
+        self.assertEqual([], self.commands.calls)
+        self.assertEqual(self.record, self.deployment.current())
+
+    def test_preservation_detects_database_restart(self):
+        changed = copy.deepcopy(self.before)
+        changed['postgres']['started'] = 'after'
+        self.deployment.snapshot.return_value = changed
+        with self.assertRaises(RuntimeError):
+            self.deployment.assert_preserved(self.before, ['public-api'])
+
+    def test_manual_rollback_requires_same_schema(self):
+        target = copy.deepcopy(self.record)
+        target['history']['schedule'] = [{'version': 'other'}]
+        bundle = self.deployment.bundle(target)
+        deploy.atomic_link(self.config.state / 'previous', str(bundle.relative_to(self.config.state)))
+        with self.assertRaises(RuntimeError):
+            self.deployment.run('rollback')
+        self.assertEqual([], self.updates())
+
+    def test_all_changed_apps_update_in_dependency_order_with_collector_last(self):
+        self.execute(self.target(tuple(deploy.SERVICES)))
+        self.assertEqual(list(deploy.ORDER), self.updates())
+        self.assertEqual('ingestion', self.updates()[-1])
+
+    def test_unrecorded_database_change_blocks_deployment_before_pull(self):
+        self.history['schedule'].append({'version': 'external', 'success': True})
+        with self.assertRaises(RuntimeError):
+            self.execute(self.target(('public-api',)))
+        self.assertEqual([], self.commands.calls)
+
+    def test_failed_automatic_recovery_keeps_pending_state(self):
+        with patch.object(self.deployment, 'check_result', side_effect=RuntimeError('Unhealthy.')), self.assertRaises(RuntimeError):
+            self.execute(self.target(('public-api',)))
+        self.assertTrue((self.config.state / 'pending.json').exists())
+        self.assertEqual(self.record, self.deployment.current())
+
+    def test_infrastructure_configuration_drift_is_rejected(self):
+        config = deploy.Deployment(self.config, self.commands)
+        hashes = '\n'.join(name + ' ' + value['hash'] for name, value in self.before.items())
+        with patch.object(self.commands, 'compose', return_value=hashes):
+            self.assertEqual(self.before['postgres']['hash'], config.configuration(Path('/candidate'), self.before)['postgres'])
+        with patch.object(self.commands, 'compose', return_value=hashes.replace('postgres-hash', 'changed')):
+            with self.assertRaises(RuntimeError):
+                config.configuration(Path('/candidate'), self.before)
+
+
+if __name__ == '__main__':
+    unittest.main()
