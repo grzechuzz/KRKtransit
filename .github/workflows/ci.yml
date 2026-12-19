@@ -21,6 +21,53 @@ defaults:
     shell: bash
 
 jobs:
+  release-tools:
+    name: Release tooling tests
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test release input selection and publication guards
+        run: python3 -m unittest discover --start-directory scripts/tests --pattern 'test_release.py' --verbose
+
+  images:
+    name: Image ${{ matrix.service }}
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        service:
+          - public-api-service
+          - schedule-service
+          - stop-events-service
+          - live-vehicles-service
+          - realtime-ingestion-service
+          - prediction-service
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image without publishing
+        env:
+          SERVICE: ${{ matrix.service }}
+          DOCKERFILE: ${{ matrix.service == 'prediction-service' && 'prediction-service/Dockerfile' || 'Dockerfile' }}
+        run: |
+          build_args=()
+          if [[ "$SERVICE" != prediction-service ]]; then
+            build_args+=(--build-arg "SERVICE=$SERVICE")
+          fi
+          docker build --platform linux/amd64 --file "$DOCKERFILE" "${build_args[@]}" .
+
   build:
     name: Build
     if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
