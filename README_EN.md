@@ -4,11 +4,9 @@
 
 A platform for tracking public transport vehicles operated by MPK and Mobilis in Kraków in real time. It uses data provided by Kraków's Public Transport Authority (ZTP) in GTFS Static and GTFS Realtime formats.
 
-It predicts bus delays at the next five stops using a LightGBM machine learning model. The model covers routes 139, 163, 179, 304 and 578. Other routes use predictions from the TripUpdates feed provided by ZTP.
+It predicts bus delays at the next five stops using machine learning. The trained model covers routes 139, 163, 179, 304 and 578. Other routes use predictions from the TripUpdates feed provided by ZTP.
 
 The platform also helps identify route segments where the largest delays accumulate and monitor long-term delay trends for each route.
-
-To avoid distorting results with unrealistic delays, statistics exclude the first and last stop of each trip.
 
 Website: https://krktransit.pl/
 
@@ -18,10 +16,11 @@ GTFS: https://gtfs.org/documentation/overview/
 
 ZTP data: https://gtfs.ztp.krakow.pl/
 
-<img width="1905" height="908" alt="Application screenshot" src="https://github.com/user-attachments/assets/f7822b14-be2e-4658-b377-f10e1a21ea6f" />
-<img width="1909" height="903" alt="Application screenshot" src="https://github.com/user-attachments/assets/cb880699-c1ce-4833-b419-9f95bf2d5027" />
-<img width="1898" height="907" alt="Application screenshot" src="https://github.com/user-attachments/assets/33f73609-59e4-43f3-95a2-4355c414c0a3" />
-<img width="1908" height="898" alt="Application screenshot" src="https://github.com/user-attachments/assets/a01c7ed6-bae7-478d-a6a9-419f720a1738" />
+<img width="1917" height="914" alt="image" src="https://github.com/user-attachments/assets/22b346e2-8dbd-4b91-b277-01ff756cc49d" />
+<img width="1061" height="562" alt="image" src="https://github.com/user-attachments/assets/2e84c95c-a193-4775-8d39-da734e942154" />
+<img width="1273" height="825" alt="image" src="https://github.com/user-attachments/assets/b44e6228-821e-4d22-9d6d-d4a76bab794a" />
+<img width="1293" height="836" alt="image" src="https://github.com/user-attachments/assets/e4d2ecb6-3776-4df2-befd-0f1d80e4e0c9" />
+<img width="1236" height="704" alt="image" src="https://github.com/user-attachments/assets/e630bae7-d3bb-4dd8-813e-b5d0473afc18" />
 
 ## Architecture
 
@@ -54,4 +53,10 @@ The system consists of six services, each responsible for a specific stage of th
 - PostgreSQL 17
 - Redis 7 (Redis Streams + cache)
 - Docker Compose
-- GitHub Actions (CI)
+- GitHub Actions (CI/CD)
+
+## Project History
+
+KRKtransit has been in development since December 2025.
+The original Python implementation is available in the
+[archived repository](https://github.com/grzechuzz/KRK_TRANSIT).
