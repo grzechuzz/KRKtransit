@@ -35,7 +35,7 @@ System składa się z sześciu serwisów, z których każdy realizuje konkretny 
 | Stop Events | Czyta strumienie i wykrywa zdarzenia na przystankach trzema metodami (patrz niżej). Zapisuje je do bazy danych, liczy statystyki i cache'uje je w Redisie. Przez gRPC udostępnia statystyki (największe opóźnienia, opóźnienia na trasach, punktualność, trend, mapa opóźnień) oraz zdarzenia na przystankach dla linii. |
 | Live Vehicles | Czyta strumienie i trzyma w pamięci aktualne pozycje pojazdów, ich postęp na kursie oraz prognozy ZTP. Przez gRPC udostępnia pozycje pojazdów i prognozy ZTP dla kursów. |
 | Prediction | Serwis w Pythonie. Liczy prognozy modelu LightGBM na podstawie zdarzeń ze Stop Events. Przez gRPC udostępnia prognozy przyjazdów. |
-| Public API | Udostępnia frontendowi REST: pozycje na żywo, geometrię tras, najbliższe przystanki z prognozami, statystyki i mapę opóźnień. Łączy dane z pozostałych serwisów. |
+| Public API | Udostępnia frontendowi REST API: pozycje na żywo, geometrię tras, najbliższe przystanki z prognozami, statystyki i mapę opóźnień. Łączy dane z pozostałych serwisów. |
 
 ## Detekcja zdarzeń na przystankach
 
