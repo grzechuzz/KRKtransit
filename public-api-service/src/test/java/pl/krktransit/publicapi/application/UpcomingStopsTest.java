@@ -233,6 +233,7 @@ class UpcomingStopsTest {
         assertThat(request.maximumSequence()).isEqualTo(8);
         assertThat(request.stops()).hasSize(8);
         assertThat(request.targetSequences()).containsExactly(4, 5, 6, 7, 8);
+        assertThat(request.positionTime()).isEqualTo(OBSERVED);
     }
 
     @Test

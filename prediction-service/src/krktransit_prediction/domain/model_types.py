@@ -52,6 +52,7 @@ class TripRequest:
     max_sequence: int
     stops: Mapping[int, TripStop]
     target_sequences: tuple[int, ...]
+    position_time: datetime | None = None
 
     def stop(self, sequence: int) -> TripStop | None:
         return self.stops.get(sequence)

@@ -22,10 +22,11 @@ class FakeModel:
     version = "test-model"
 
     def __init__(self, gain=12.4, gate=None):
-        self.gain, self.gate, self.calls = gain, gate, []
+        self.gain, self.gate, self.calls, self.elapsed = gain, gate, [], []
 
     def predict_gains(self, rows):
         self.calls.append([(row["target_horizon"], row["current_stop_sequence"]) for row in rows])
+        self.elapsed.append(rows[0]["seconds_since_anchor"])
         if self.gate:
             self.gate.wait(5)
         return [self.gain * row["target_horizon"] for row in rows]
@@ -44,6 +45,7 @@ def use_case(model=None, events=(), clock=lambda: START + timedelta(hours=1)):
     projection.apply("139", events)
     log, stats = FakeLog(), PredictionStats()
     arrivals = PredictArrivals(projection, model or FakeModel(), CONTEXT, PredictionScope("krakow", frozenset({"139"})),
+                               PredictionCache(100, timedelta(hours=6), clock),
                                PredictionCache(100, timedelta(hours=6), clock), log, stats, clock)
     return arrivals, projection, log, stats
 
@@ -77,6 +79,30 @@ def test_a_new_anchor_computes_again():
     projection.apply("139", [event(4, delay=5)])
     outcome = arrivals.predict(request(targets=(5,)))
     assert outcome.predictions.anchor_sequence == 4 and len(log.records) == 2
+
+
+def test_the_same_anchor_is_computed_again_every_thirty_seconds_but_logged_once():
+    now = [START + timedelta(minutes=7)]
+    model = FakeModel()
+    arrivals, _, log, _ = use_case(model, [event(2), event(3)], lambda: now[0])
+    for seconds in (0, 29, 30, 60):
+        now[0] = START + timedelta(minutes=7, seconds=seconds)
+        arrivals.predict(request(targets=(4,)))
+    assert model.elapsed == [60, 90, 120]
+    assert len(log.records) == 1
+
+
+def test_a_silent_vehicle_stops_the_prediction_clock_until_a_new_position_arrives():
+    now = [START + timedelta(minutes=8)]
+    model = FakeModel()
+    arrivals, _, _, _ = use_case(model, [event(2), event(3)], lambda: now[0])
+    silent_since = START + timedelta(minutes=7)
+    for minute in (8, 9, 10, 15):
+        now[0] = START + timedelta(minutes=minute)
+        arrivals.predict(request(targets=(4,), position_time=silent_since))
+    assert model.elapsed == [120, 180]
+    arrivals.predict(request(targets=(4,), position_time=now[0]))
+    assert model.elapsed[-1] == 540
 
 
 def test_an_estimated_anchor_is_used_and_flagged():

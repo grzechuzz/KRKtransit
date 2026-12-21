@@ -4,7 +4,7 @@ import hmac
 import logging
 from collections.abc import Callable
 from concurrent import futures
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import grpc
 from google.protobuf.timestamp_pb2 import Timestamp
@@ -48,7 +48,16 @@ def domain_request(request: messages.PredictArrivalsRequest) -> TripRequest:
     require_fields(request, ("city_id", "trip_id", "service_date", "line_number", "max_stop_sequence"))
     return trip_request(request.city_id, request.trip_id, service_date(request.service_date), request.line_number,
                         request.max_stop_sequence, [trip_stop(stop) for stop in request.stops],
-                        list(request.target_sequences))
+                        list(request.target_sequences), position_time(request))
+
+
+def position_time(request: messages.PredictArrivalsRequest) -> datetime | None:
+    if not request.HasField("vehicle_position_time"):
+        return None
+    try:
+        return request.vehicle_position_time.ToDatetime(tzinfo=timezone.utc)
+    except ValueError as failure:
+        raise InvalidTripRequest("vehicle_position_time is out of range") from failure
 
 
 def require_fields(message, names: tuple[str, ...]) -> None:

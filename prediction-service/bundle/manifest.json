@@ -1,6 +1,6 @@
 {
-  "model_version": "lightgbm-v5b-20261122",
-  "feature_set": "V5",
+  "model_version": "lightgbm-e2-20261122",
+  "feature_set": "E2",
   "target": "target_delay_gain_sec",
   "prediction": "predicted_delay_sec = current_delay_sec + model output",
   "features": [
@@ -43,7 +43,13 @@
     "historical_segment_gain_mean_same_daytype_30m_sec",
     "historical_segment_gain_median_same_daytype_30m_sec",
     "historical_segment_gain_std_same_daytype_30m_sec",
-    "historical_segment_gain_count_same_daytype_30m"
+    "historical_segment_gain_count_same_daytype_30m",
+    "seconds_since_anchor",
+    "overdue_sec",
+    "elapsed_minus_hop_sec",
+    "now_minute_of_day",
+    "now_time_sin",
+    "now_time_cos"
   ],
   "categorical_features": [
     "line_number",
@@ -60,6 +66,27 @@
     "is_non_working_day"
   ],
   "float32_features": [
+    "current_delay_sec",
+    "direction_id",
+    "current_stop_sequence",
+    "max_stop_sequence",
+    "target_horizon",
+    "scheduled_travel_time_to_target_sec",
+    "prev_2_delay_sec",
+    "prev_3_delay_sec",
+    "prev_4_delay_sec",
+    "prev_5_delay_sec",
+    "is_non_working_day",
+    "current_minute_of_day",
+    "time_sin",
+    "time_cos",
+    "delay_delta_1_2_sec",
+    "mean_delay_delta_last_4_sec",
+    "next_1_scheduled_travel_time_sec",
+    "next_2_scheduled_travel_time_sec",
+    "next_3_scheduled_travel_time_sec",
+    "next_4_scheduled_travel_time_sec",
+    "next_5_scheduled_travel_time_sec",
     "recent_segment_gain_mean_4_sec",
     "recent_segment_gain_median_4_sec",
     "recent_segment_gain_mean_8_sec",
@@ -69,7 +96,14 @@
     "recent_current_delay_mean_8_sec",
     "historical_segment_gain_mean_same_daytype_30m_sec",
     "historical_segment_gain_median_same_daytype_30m_sec",
-    "historical_segment_gain_std_same_daytype_30m_sec"
+    "historical_segment_gain_std_same_daytype_30m_sec",
+    "historical_segment_gain_count_same_daytype_30m",
+    "seconds_since_anchor",
+    "overdue_sec",
+    "elapsed_minus_hop_sec",
+    "now_minute_of_day",
+    "now_time_sin",
+    "now_time_cos"
   ],
   "categorical_vocabulary": {
     "line_number": [
@@ -1417,9 +1451,9 @@
   "model": {
     "file": "model.txt.xz",
     "compression": "xz",
-    "model_txt_sha256": "ee84a38177b1ef678504d158089ba69a3016b2e329ed032fec913c252daf69dd",
-    "model_txt_bytes": 90221227,
-    "trees": 5850,
+    "model_txt_sha256": "f806ffa1dddbd05c7aeaaace9085c10111c38fde33535c8b1eb30ea5221c7e04",
+    "model_txt_bytes": 43374689,
+    "trees": 2788,
     "lightgbm_version": "4.6.0",
     "parameters": {
       "learning_rate": 0.01786471275248341,
@@ -1441,7 +1475,7 @@
       "cat_smooth": 0.018657927125585984,
       "cat_l2": 11.190626806359043,
       "max_cat_threshold": 32,
-      "n_estimators": 5850
+      "n_estimators": 2788
     }
   },
   "training": {
@@ -1449,16 +1483,16 @@
       "2026-03-12",
       "2026-11-22"
     ],
-    "rows": 10554258,
+    "rows": 10000000,
     "split": {
       "train_end": "2026-11-08",
       "valid_end": "2026-11-15"
     },
-    "validation_best_iteration": 5850,
+    "validation_best_iteration": 2788,
     "test_iterations": null,
     "test_results": null,
     "excluded_dst_service_dates_in_secondary_test": null,
-    "python": "3.13.5",
+    "python": "3.13.18",
     "pandas": "3.0.2",
     "numpy": "2.4.4"
   },
@@ -1472,9 +1506,9 @@
   },
   "files": {
     "canonical_directions.json": "617fc310db696611b92c3f20120da81b45d2c8295e412d85f46aaf92a28ea667",
-    "golden_rows.csv.gz": "a8b50a24472e96f558efcbaa8e95a8e41ea9974c5de0bf30c4a66d67e3948b4e",
+    "golden_rows.csv.gz": "7764ba4214585ebf5b71e920307c34d64a3f106d47d4289ebcb30c7b4c490d70",
     "holidays.json": "63bb2ff87afbd20b61505add2d273d577b37740cf3be9dd602a450ee21d2e82b",
-    "model.txt.xz": "d933d408dd1d160f5f7e90c8f0d006d535ff2802c17ee56af20bbebc0c6eeb42",
-    "segment_profile.csv.gz": "da404569a2f2aa27ca4cd1abcc0b32a5c5b58c19659895b720d48780f9b1e764"
+    "model.txt.xz": "d4ea87cff37283c4c38bd40349d56e9f81c9747e4d3654911675dc78e9e15892",
+    "segment_profile.csv.gz": "9fbd31b3ce35dd4a958b9672fa12326fa9c2bfcdd11b38d91dabdd9375bcd3e3"
   }
 }

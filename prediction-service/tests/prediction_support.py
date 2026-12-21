@@ -30,6 +30,6 @@ def stops(max_sequence: int = 10) -> list[TripStop]:
 
 
 def request(targets: tuple[int, ...] = (5,), max_sequence: int = 10, line: str = "139", trip: TripKey = TRIP,
-            city: str = "krakow", trip_stops: list[TripStop] | None = None):
+            city: str = "krakow", trip_stops: list[TripStop] | None = None, position_time: datetime | None = None):
     return trip_request(city, trip.trip_id, trip.service_date, line, max_sequence,
-                        trip_stops if trip_stops is not None else stops(max_sequence), targets)
+                        trip_stops if trip_stops is not None else stops(max_sequence), targets, position_time)

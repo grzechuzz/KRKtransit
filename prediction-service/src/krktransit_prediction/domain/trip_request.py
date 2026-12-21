@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date
+from datetime import date, datetime
 from types import MappingProxyType
 
 from krktransit_prediction.domain.model_types import TripKey, TripRequest, TripStop
@@ -14,7 +14,8 @@ class InvalidTripRequest(ValueError):
 
 
 def trip_request(city_id: str, trip_id: str, service_date: date, line_number: str, max_sequence: int,
-                 stops: Sequence[TripStop], target_sequences: Sequence[int]) -> TripRequest:
+                 stops: Sequence[TripStop], target_sequences: Sequence[int],
+                 position_time: datetime | None = None) -> TripRequest:
     require_text(city_id, "city_id")
     require_text(trip_id, "trip_id")
     require_text(line_number, "line_number")
@@ -26,7 +27,7 @@ def trip_request(city_id: str, trip_id: str, service_date: date, line_number: st
     if any(not FIRST_SEQUENCE <= sequence <= max_sequence for sequence in by_sequence):
         raise InvalidTripRequest("stop_sequence values must be between 1 and max_stop_sequence")
     return TripRequest(city_id, TripKey(trip_id, service_date), line_number, max_sequence,
-                       MappingProxyType(by_sequence), tuple(target_sequences))
+                       MappingProxyType(by_sequence), tuple(target_sequences), position_time)
 
 
 def require_text(value: str, name: str) -> None:

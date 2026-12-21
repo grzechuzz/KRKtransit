@@ -20,6 +20,7 @@ message PredictArrivalsRequest {
   optional int32 max_stop_sequence = 5;
   repeated TripStop stops = 6;
   repeated int32 target_sequences = 7;
+  google.protobuf.Timestamp vehicle_position_time = 8;
 }
 
 message TripStop {

@@ -14,7 +14,7 @@ import pytest
 from krktransit_prediction.adapter.bundle import model_context
 from krktransit_prediction.application.event_projection import EventProjection
 from krktransit_prediction.domain.calendar import WARSAW
-from krktransit_prediction.domain.feature_row import FEATURE_NAMES
+from krktransit_prediction.domain.feature_row import ANCHOR_FEATURE_NAMES
 from krktransit_prediction.domain.model_types import StopEvent, TripHistory, TripKey, TripStop
 from krktransit_prediction.domain.prediction_inputs import request_direction, target_rows
 from krktransit_prediction.domain.segment_features import delay_observations, history_cutoff, recent_delays
@@ -126,7 +126,7 @@ def test_served_features_match_the_training_code_on_replayed_events(fixture):
             deviations += 1
         values["recent_current_delay_mean_4_sec"], values["recent_current_delay_mean_8_sec"] = (
             training.mean_4, training.mean_8)
-        for name in FEATURE_NAMES:
+        for name in ANCHOR_FEATURE_NAMES:
             if not same(served_value(name, values[name]), expected_value(name, row[name])):
                 mismatches.append((row["row_id"], name, values[name], row[name]))
     assert mismatches == []
