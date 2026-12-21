@@ -8,7 +8,7 @@ from krktransit_prediction.domain.segment_features import RecentDelays, RecentSe
 from krktransit_prediction.domain.segment_profile import ProfileStats
 from krktransit_prediction.domain.vehicle_features import OwnTripFeatures, ScheduleFeatures
 
-FEATURE_NAMES = (
+ANCHOR_FEATURE_NAMES = (
     "current_delay_sec", "line_number", "direction_id", "current_stop_sequence", "max_stop_sequence",
     "current_stop_key", "target_horizon", "target_stop_key", "scheduled_travel_time_to_target_sec",
     "prev_2_delay_sec", "prev_3_delay_sec", "prev_4_delay_sec", "prev_5_delay_sec",
@@ -23,6 +23,10 @@ FEATURE_NAMES = (
     "historical_segment_gain_mean_same_daytype_30m_sec", "historical_segment_gain_median_same_daytype_30m_sec",
     "historical_segment_gain_std_same_daytype_30m_sec", "historical_segment_gain_count_same_daytype_30m",
 )
+TIME_FEATURE_NAMES = (
+    "seconds_since_anchor", "overdue_sec", "elapsed_minus_hop_sec", "now_minute_of_day", "now_time_sin", "now_time_cos",
+)
+FEATURE_NAMES = ANCHOR_FEATURE_NAMES + TIME_FEATURE_NAMES
 
 FeatureValue = str | int | float | None
 
@@ -55,7 +59,7 @@ def feature_row(anchor: AnchorInputs, target: TargetInputs) -> dict[str, Feature
         **schedule_values(target),
         **history_values(anchor.recent_delays, target),
     }
-    return {name: values[name] for name in FEATURE_NAMES}
+    return {name: values[name] for name in ANCHOR_FEATURE_NAMES}
 
 
 def identity_values(anchor: AnchorInputs, target: TargetInputs) -> dict[str, FeatureValue]:

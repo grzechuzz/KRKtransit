@@ -13,7 +13,8 @@ final class PredictionProtoMapper {
     PredictArrivalsRequest request(PredictionRequest request) {
         var message = PredictArrivalsRequest.newBuilder().setCityId(request.cityId()).setTripId(request.tripId())
                 .setServiceDate(request.serviceDate().toString()).setLineNumber(request.lineNumber())
-                .setMaxStopSequence(request.maximumSequence()).addAllTargetSequences(request.targetSequences());
+                .setMaxStopSequence(request.maximumSequence()).addAllTargetSequences(request.targetSequences())
+                .setVehiclePositionTime(ProtoTimes.timestamp(request.positionTime()));
         request.stops().forEach(stop -> message.addStops(stop(stop)));
         return message.build();
     }

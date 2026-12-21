@@ -66,7 +66,7 @@ public final class UpcomingStops {
 
     private static PredictionRequest predictionRequest(VehiclePosition vehicle, TripStops trip, LocalDate date, List<TripStop> rows) {
         return new PredictionRequest(vehicle.feed().cityId(), vehicle.tripId(), date, trip.lineNumber(), trip.stops(),
-                rows.stream().map(TripStop::sequence).toList());
+                rows.stream().map(TripStop::sequence).toList(), vehicle.timestamp());
     }
 
     private UpcomingStop modelStop(TripStop stop, LocalDate date, PredictedDelays delays) {

@@ -6,6 +6,7 @@ import io.grpc.ManagedChannel;
 import io.grpc.Status;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,8 @@ import pl.krktransit.publicapi.support.FakeUpstreams;
 class GrpcPredictionSourceTest {
     private static final PredictionRequest REQUEST = new PredictionRequest("krakow", "krakow:mpk-bus:t", LocalDate.of(2026, 11, 2),
             "139", List.of(new TripStop("krakow:mpk-bus:a", "Rondo", "01", 50.0, 19.0, 1, 39_600, 39_620),
-                    new TripStop("krakow:mpk-bus:b", "Plac", null, null, null, 2, 88_500, 88_500)), List.of(2));
+                    new TripStop("krakow:mpk-bus:b", "Plac", null, null, null, 2, 88_500, 88_500)), List.of(2),
+            Instant.parse("2026-11-02T10:15:30Z"));
     private final FakeUpstreams upstreams = startUpstreams();
     private final ManagedChannel channel = upstreams.channel();
     private final GrpcPredictionSource source =
@@ -47,6 +49,7 @@ class GrpcPredictionSourceTest {
         assertThat(request.getLineNumber()).isEqualTo("139");
         assertThat(request.getMaxStopSequence()).isEqualTo(2);
         assertThat(request.getTargetSequencesList()).containsExactly(2);
+        assertThat(ProtoTimes.instant(request.getVehiclePositionTime())).isEqualTo(Instant.parse("2026-11-02T10:15:30Z"));
         assertThat(request.getStops(0).getStopName()).isEqualTo("Rondo");
         assertThat(request.getStops(0).getStopDesc()).isEqualTo("01");
         assertThat(request.getStops(0).getArrivalSeconds()).isEqualTo(39_600);

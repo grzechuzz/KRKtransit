@@ -72,6 +72,15 @@ def test_maps_the_request_and_the_predictions(server):
     assert response.predicted_at.ToDatetime(tzinfo=timezone.utc) == PREDICTED_AT
 
 
+def test_the_vehicle_position_time_is_optional(server):
+    use_case, _, channel = server
+    call(channel, valid_request())
+    request = valid_request()
+    request.vehicle_position_time.FromDatetime(PREDICTED_AT)
+    call(channel, request)
+    assert [received.position_time for received in use_case.requests] == [None, PREDICTED_AT]
+
+
 def test_requires_the_bearer_token_but_not_for_health(server):
     _, _, channel = server
     assert status_of(channel, valid_request(), metadata=()) == grpc.StatusCode.UNAUTHENTICATED

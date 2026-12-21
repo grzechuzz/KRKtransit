@@ -13,6 +13,7 @@ from krktransit_prediction.domain.anchor import select_anchor, supported_targets
 from krktransit_prediction.domain.directions import UNKNOWN_DIRECTION
 from krktransit_prediction.domain.model_types import AnchorPredictions, Prediction, StopEvent, TripKey, TripRequest
 from krktransit_prediction.domain.prediction_inputs import ModelContext, TargetRow, request_direction, target_rows
+from krktransit_prediction.domain.time_features import prediction_moment, time_values
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,11 +26,17 @@ class PredictionScope:
 
 
 @dataclass(frozen=True, slots=True)
-class CacheKey:
+class AnchorKey:
     trip: TripKey
     anchor_sequence: int
     anchor_event_time: datetime
     model_version: str
+
+
+@dataclass(frozen=True, slots=True)
+class MomentKey:
+    anchor: AnchorKey
+    moment: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,12 +58,13 @@ class PredictionPlan:
 
 class PredictArrivals:
     def __init__(self, projection: EventProjection, model: DelayModel, context: ModelContext, scope: PredictionScope,
-                 cache: PredictionCache[AnchorPredictions], log: PredictionLog, stats: PredictionStats,
-                 clock: Clock) -> None:
+                 anchor_rows: PredictionCache[list[TargetRow]], cache: PredictionCache[AnchorPredictions],
+                 log: PredictionLog, stats: PredictionStats, clock: Clock) -> None:
         self._projection = projection
         self._model = model
         self._context = context
         self._scope = scope
+        self._anchor_rows = anchor_rows
         self._cache = cache
         self._log = log
         self._stats = stats
@@ -66,8 +74,8 @@ class PredictArrivals:
         plan = self._plan(request)
         if isinstance(plan, EmptyReason):
             return self._empty(plan)
-        key = CacheKey(request.trip, plan.anchor.sequence, plan.anchor.event_time, self._model.version)
-        predictions, computed = self._cache.get_or_compute(key, lambda: self._compute(plan))
+        key = self._key(plan)
+        predictions, computed = self._cache.get_or_compute(key, lambda: self._compute(plan, key))
         if not computed:
             self._stats.cache_hit()
         delays = {sequence: delay for sequence in request.target_sequences
@@ -89,17 +97,32 @@ class PredictArrivals:
             return EmptyReason.UNSUPPORTED_HORIZON
         return PredictionPlan(request, snapshot, anchor, direction, targets)
 
-    def _compute(self, plan: PredictionPlan) -> AnchorPredictions:
+    def _key(self, plan: PredictionPlan) -> MomentKey:
+        anchor = plan.anchor
+        moment = prediction_moment(self._clock(), plan.request.position_time, anchor.event_time)
+        return MomentKey(AnchorKey(plan.request.trip, anchor.sequence, anchor.event_time, self._model.version), moment)
+
+    def _compute(self, plan: PredictionPlan, key: MomentKey) -> AnchorPredictions:
         started = time.perf_counter()
-        rows = target_rows(plan.request, plan.anchor, plan.direction, plan.snapshot.own_events,
-                           plan.snapshot.line_trips, plan.targets, self._context)
-        gains = self._model.predict_gains([row.values for row in rows]) if rows else []
+        rows, first_for_anchor = self._anchor_rows.get_or_compute(key.anchor, lambda: self._rows(plan))
+        gains = self._gains(plan.anchor, rows, key.moment)
         predictions = AnchorPredictions(plan.request.trip, plan.anchor.sequence, not plan.anchor.observed,
                                         predicted_delays(plan.anchor, rows, gains), self._clock(),
                                         self._model.version)
-        self._log.record(predictions)
+        if first_for_anchor:
+            self._log.record(predictions)
         self._stats.computed((time.perf_counter() - started) * 1000)
         return predictions
+
+    def _rows(self, plan: PredictionPlan) -> list[TargetRow]:
+        return target_rows(plan.request, plan.anchor, plan.direction, plan.snapshot.own_events,
+                           plan.snapshot.line_trips, plan.targets, self._context)
+
+    def _gains(self, anchor: StopEvent, rows: list[TargetRow], moment: datetime) -> list[float]:
+        if not rows:
+            return []
+        return self._model.predict_gains([{**row.values, **time_values(row.values, anchor.event_time, moment)}
+                                          for row in rows])
 
     def _empty(self, reason: EmptyReason) -> PredictionOutcome:
         self._stats.empty(reason)

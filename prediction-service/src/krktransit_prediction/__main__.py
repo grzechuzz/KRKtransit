@@ -27,6 +27,7 @@ READ_OVERLAP = timedelta(minutes=2)
 PAGE_SIZE = 2_000
 STOP_EVENTS_DEADLINE = timedelta(seconds=10)
 CACHE_ENTRIES = 5_000
+ANCHOR_ROWS_ENTRIES = 1_000
 CACHE_TTL = timedelta(hours=6)
 SUMMARY_INTERVAL = timedelta(minutes=1)
 SHUTDOWN_GRACE_SECONDS = 10
@@ -65,6 +66,7 @@ def run(settings: Settings, bundle: ModelBundle) -> None:
     refresher.refresh_all()
     use_case = PredictArrivals(projection, bundle.model, bundle.context,
                                PredictionScope(settings.city_id, bundle.line_scope),
+                               PredictionCache(ANCHOR_ROWS_ENTRIES, CACHE_TTL, utc_now),
                                PredictionCache(CACHE_ENTRIES, CACHE_TTL, utc_now),
                                CsvPredictionLog(settings.log_directory), stats, utc_now)
     server, port = start_server(settings.grpc_address, settings.grpc_port,
