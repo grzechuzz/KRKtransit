@@ -15,6 +15,7 @@ import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
 import com.google.transit.realtime.GtfsRealtime.VehicleDescriptor;
 import com.google.transit.realtime.GtfsRealtime.VehiclePosition;
 import com.google.transit.realtime.GtfsRealtime.VehiclePosition.VehicleStopStatus;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -266,6 +267,42 @@ class GtfsRealtimeDecoderTest {
         assertThatThrownBy(() -> decoder.decode(feed(TRIPS, withoutVersion))).isInstanceOf(DecodeFailure.class);
     }
 
+    @Test
+    void keepsTheValidPrefixWhenAShorterFeedOverwritesALongerOne() {
+        byte[] older = message(vehicleEntity("1"), vehicleEntity("2"), vehicleEntity("3"), vehicleEntity("4"));
+        byte[] newer = message(vehicleEntity("71"), vehicleEntity("72"));
+        byte[] overwritten = Arrays.copyOf(newer, older.length);
+        System.arraycopy(older, newer.length, overwritten, newer.length, older.length - newer.length);
+
+        var decoded = decoder.decode(feed(VEHICLES, overwritten));
+
+        assertThat(decoded.observations()).extracting(observation -> ((VehicleObservation) observation).vehicleId())
+                .containsExactly("71", "72");
+        assertThat(decoded.observations().getFirst().origin().feedTimestamp()).isEqualTo(1_761_387_300L);
+    }
+
+    @Test
+    void dropsATruncatedLastEntityAndKeepsTheOnesBeforeIt() {
+        byte[] complete = message(vehicleEntity("71"), vehicleEntity("72"));
+        byte[] truncated = Arrays.copyOf(complete, complete.length - 3);
+
+        var decoded = decoder.decode(feed(VEHICLES, truncated));
+
+        assertThat(decoded.observations()).extracting(observation -> ((VehicleObservation) observation).vehicleId())
+                .containsExactly("71");
+    }
+
+    @Test
+    void rejectsLeftoverBytesWhenNoEntityPrecedesThem() {
+        byte[] headerOnly = header().build().toByteArray();
+        byte[] withLeftover = Arrays.copyOf(headerOnly, headerOnly.length + 2);
+        withLeftover[headerOnly.length] = (byte) 0x12;
+        withLeftover[headerOnly.length + 1] = (byte) 0x7f;
+
+        assertThatThrownBy(() -> decoder.decode(feed(TRIPS, withLeftover)))
+                .isInstanceOf(DecodeFailure.class).hasMessageContaining("Malformed");
+    }
+
     private VehicleObservation onlyVehicle(VehiclePosition.Builder vehicle) {
         var decoded = decoder.decode(feed(VEHICLES, vehicles(vehicle)));
         assertThat(decoded.rejections()).isEmpty();
@@ -291,6 +328,13 @@ class GtfsRealtimeDecoderTest {
 
     private static byte[] tripUpdates(TripUpdate.Builder update) {
         return message(FeedEntity.newBuilder().setId("e").setTripUpdate(update.buildPartial()).buildPartial());
+    }
+
+    private static FeedEntity vehicleEntity(String vehicleId) {
+        var vehicle = VehiclePosition.newBuilder().setVehicle(VehicleDescriptor.newBuilder().setId(vehicleId))
+                .setPosition(Position.newBuilder().setLatitude(50.06f).setLongitude(19.94f))
+                .setTimestamp(1_761_387_290L);
+        return FeedEntity.newBuilder().setId("vehicle-" + vehicleId).setVehicle(vehicle).buildPartial();
     }
 
     private static FeedEntity entity(VehiclePosition vehicle) {

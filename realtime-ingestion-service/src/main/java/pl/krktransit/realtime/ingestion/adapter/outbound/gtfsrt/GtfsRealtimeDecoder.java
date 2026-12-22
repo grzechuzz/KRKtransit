@@ -4,13 +4,17 @@ import static pl.krktransit.realtime.ingestion.adapter.outbound.gtfsrt.SourceVal
 import static pl.krktransit.realtime.ingestion.adapter.outbound.gtfsrt.SourceValues.posixSeconds;
 import static pl.krktransit.realtime.ingestion.adapter.outbound.gtfsrt.SourceValues.text;
 
+import com.google.protobuf.CodedInputStream;
 import com.google.protobuf.InvalidProtocolBufferException;
+import com.google.protobuf.WireFormat;
 import com.google.transit.realtime.GtfsRealtime;
 import com.google.transit.realtime.GtfsRealtime.FeedEntity;
+import com.google.transit.realtime.GtfsRealtime.FeedHeader;
 import com.google.transit.realtime.GtfsRealtime.FeedMessage;
 import com.google.transit.realtime.GtfsRealtime.TripDescriptor;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeEvent;
 import com.google.transit.realtime.GtfsRealtime.TripUpdate.StopTimeUpdate;
+import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import pl.krktransit.realtime.ingestion.application.collection.DecodeFailure;
@@ -26,30 +30,89 @@ import pl.krktransit.realtime.ingestion.domain.observation.VehicleLocation;
 import pl.krktransit.realtime.ingestion.domain.observation.VehicleObservation;
 
 public final class GtfsRealtimeDecoder implements FeedDecoder {
+    private static final System.Logger LOG = System.getLogger(GtfsRealtimeDecoder.class.getName());
     private static final int VEHICLE_CURRENT_STATUS_FIELD = 4;
     private static final int TRIP_SCHEDULE_RELATIONSHIP_FIELD = 4;
     private static final int STOP_SCHEDULE_RELATIONSHIP_FIELD = 5;
 
     @Override
     public DecodedFeed decode(FetchedFeed feed) {
-        FeedMessage message = parse(feed.body());
+        FeedMessage message = parse(feed);
         var origin = new ObservationOrigin(feed.endpoint().source(), feed.fetchedAt(), feedTimestamp(message));
         var entities = new DecodedEntities();
         message.getEntityList().forEach(entity -> decodeEntity(feed, origin, entity).ifPresent(entities::add));
         return entities.result();
     }
 
-    private static FeedMessage parse(byte[] body) {
+    private static FeedMessage parse(FetchedFeed feed) {
         FeedMessage message;
         try {
-            message = FeedMessage.parser().parsePartialFrom(body);
+            message = FeedMessage.parser().parsePartialFrom(feed.body());
         } catch (InvalidProtocolBufferException failure) {
-            throw new DecodeFailure("Malformed GTFS-Realtime protobuf: " + failure.getMessage(), failure);
+            message = validPrefix(feed, failure);
         }
         if (!hasValidHeader(message)) {
             throw new DecodeFailure("GTFS-Realtime feed header is missing");
         }
         return message;
+    }
+
+    private static FeedMessage validPrefix(FetchedFeed feed, InvalidProtocolBufferException failure) {
+        var prefix = new FeedPrefix();
+        prefix.read(feed.body());
+        FeedMessage message = prefix.message();
+        if (!hasValidHeader(message) || message.getEntityCount() == 0) {
+            throw new DecodeFailure("Malformed GTFS-Realtime protobuf: " + failure.getMessage(), failure);
+        }
+        LOG.log(System.Logger.Level.WARNING,
+                "{0}/{1}: kept {2} entities from the first {3} of {4} bytes; discarded trailing bytes",
+                feed.endpoint().source(), feed.endpoint().kind(), message.getEntityCount(), prefix.validBytes(),
+                feed.body().length);
+        return message;
+    }
+
+    private static final class FeedPrefix {
+        private final FeedMessage.Builder message = FeedMessage.newBuilder();
+        private int validBytes;
+
+        void read(byte[] body) {
+            var input = CodedInputStream.newInstance(body);
+            while (readRecord(input)) {
+                validBytes = input.getTotalBytesRead();
+            }
+        }
+
+        private boolean readRecord(CodedInputStream input) {
+            try {
+                return addRecord(input, input.readTag());
+            } catch (IOException endOfValidRecords) {
+                return false;
+            }
+        }
+
+        private boolean addRecord(CodedInputStream input, int tag) throws IOException {
+            if (WireFormat.getTagWireType(tag) != WireFormat.WIRETYPE_LENGTH_DELIMITED) {
+                return false;
+            }
+            int field = WireFormat.getTagFieldNumber(tag);
+            if (field == FeedMessage.HEADER_FIELD_NUMBER && !message.hasHeader()) {
+                message.setHeader(FeedHeader.parser().parsePartialFrom(input.readBytes()));
+                return true;
+            }
+            if (field == FeedMessage.ENTITY_FIELD_NUMBER && message.hasHeader()) {
+                message.addEntity(FeedEntity.parser().parsePartialFrom(input.readBytes()));
+                return true;
+            }
+            return false;
+        }
+
+        FeedMessage message() {
+            return message.buildPartial();
+        }
+
+        int validBytes() {
+            return validBytes;
+        }
     }
 
     private static boolean hasValidHeader(FeedMessage message) {
