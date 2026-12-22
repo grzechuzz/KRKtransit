@@ -1,4 +1,5 @@
 name: Production deployment
+run-name: Backend ${{ inputs.operation }} ${{ inputs.release }}
 
 on:
   workflow_dispatch:
@@ -22,8 +23,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && (inputs.operation == 'plan' || inputs.operation == 'status')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment:
+      name: production
+      deployment: false
+    steps:
+      - name: Check out trusted main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run restricted production operation
+        env:
+          OPERATION: ${{ inputs.operation }}
+          RELEASE: ${{ inputs.release }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: python3 scripts/deploy.py client -- "$OPERATION" "$RELEASE"
+
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.operation == 'deploy' || inputs.operation == 'rollback')
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     environment: production
