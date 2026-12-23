@@ -1,4 +1,5 @@
 {
+	admin "unix//run/caddy/admin.sock|0600"
 	log default {
 		output stderr
 		format filter {
@@ -65,7 +66,7 @@ krktransit.pl {
 		import security_headers
 	}
 	import security_headers
-	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.krktransit.pl; frame-ancestors 'none'"
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.krktransit.pl; frame-ancestors 'none'"
 	import access_log
 }
 

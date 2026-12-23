@@ -2,6 +2,8 @@ import copy
 import hashlib
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -33,6 +35,40 @@ def overlay_services(text):
         elif current:
             services[current].append(line.strip())
     return services
+
+
+def compose_variables():
+    text = ''.join((SCRIPTS.parent / name).read_text() for name in ('compose.yaml', 'compose.backup.yaml', 'compose.deploy.yaml'))
+    return sorted(set(re.findall(r'\$\{([A-Z][A-Z0-9_]*)', text)))
+
+
+def dummy_value(name):
+    if name.endswith('_PORT'):
+        return '18001'
+    if name.endswith('_IMAGE'):
+        return 'example/transit:test'
+    return 'fixture'
+
+
+def resolved_compose(directory, *files, extra=()):
+    environment = directory / 'fixture.env'
+    environment.write_text(''.join(f'{name}={dummy_value(name)}\n' for name in compose_variables()))
+    arguments = ['docker', 'compose', '--project-name', 'krktransit', '--project-directory', str(SCRIPTS.parent), '--env-file', str(environment)]
+    for name in files:
+        arguments += ['-f', str(SCRIPTS.parent / name)]
+    result = subprocess.run([*arguments, 'config', *extra], capture_output=True, text=True, check=True)
+    return result.stdout
+
+
+def compose_hashes(directory, *files):
+    lines = resolved_compose(directory, *files, extra=('--hash', '*')).split()
+    return dict(zip(lines[::2], lines[1::2]))
+
+
+def docker_compose_available():
+    if shutil.which('docker') is None:
+        return False
+    return subprocess.run(['docker', 'compose', 'version'], capture_output=True).returncode == 0
 
 
 def release(tag=TAG, number='a'):
@@ -272,6 +308,27 @@ class OverlayTests(unittest.TestCase):
             with self.subTest(service=name):
                 self.assertIn('logging: *application-logging', lines)
                 self.assertIn(f'image: {release()["images"][MODULE_SERVICES.get(name, name)]}', lines)
+
+
+@unittest.skipUnless(docker_compose_available(), 'docker compose is not available')
+class ResolvedOverlayTests(unittest.TestCase):
+    BASE = ('compose.yaml', 'compose.backup.yaml')
+
+    def test_overlay_keeps_infrastructure_hashes(self):
+        with tempfile.TemporaryDirectory() as name:
+            base = compose_hashes(Path(name), *self.BASE)
+            deployed = compose_hashes(Path(name), *self.BASE, 'compose.deploy.yaml')
+        for service in (*deploy.INFRASTRUCTURE, 'database-grants'):
+            with self.subTest(service=service):
+                self.assertEqual(base[service], deployed[service])
+
+    def test_overlay_resolves_journald_only_for_application_containers(self):
+        with tempfile.TemporaryDirectory() as name:
+            services = json.loads(resolved_compose(Path(name), *self.BASE, 'compose.deploy.yaml', extra=('--format', 'json')))['services']
+        for service, definition in services.items():
+            with self.subTest(service=service):
+                expected = 'journald' if service in APPLICATION_CONTAINERS else 'json-file'
+                self.assertEqual(expected, definition['logging']['driver'])
 
 
 class DeploymentTests(unittest.TestCase):
