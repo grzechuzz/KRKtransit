@@ -1,31 +1,44 @@
+x-application-logging: &application-logging
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
 services:
   public-api:
     image: ${PUBLIC_API_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
   schedule:
     image: ${SCHEDULE_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
   schedule-migrate:
     image: ${SCHEDULE_IMAGE:?release.env required}
     pull_policy: never
+    logging: *application-logging
   stop-events:
     image: ${STOP_EVENTS_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
   stop-events-migrate:
     image: ${STOP_EVENTS_IMAGE:?release.env required}
     pull_policy: never
+    logging: *application-logging
   live-vehicles:
     image: ${LIVE_VEHICLES_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
   ingestion:
     image: ${INGESTION_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
   prediction:
     image: ${PREDICTION_IMAGE:?release.env required}
     build: !reset null
     pull_policy: never
+    logging: *application-logging
