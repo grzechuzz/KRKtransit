@@ -1,0 +1,81 @@
+{
+	log default {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				request>uri regexp \?.*$ ""
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+}
+
+(access_log) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				request>uri regexp \?.*$ ""
+				resp_headers delete
+				user_id delete
+			}
+		}
+	}
+}
+
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
+		-Server
+	}
+}
+
+krktransit.pl {
+	root * /var/lib/krktransit-frontend/current
+	encode gzip zstd
+	@static path /assets/*
+	header @static Cache-Control "public, max-age=31536000, immutable"
+	@document not path /assets/*
+	header @document Cache-Control "no-cache"
+	@application {
+		not path /assets/*
+		not file
+	}
+	rewrite @application /index.html
+	file_server
+	handle_errors {
+		header Cache-Control "no-store"
+		import security_headers
+	}
+	import security_headers
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://api.krktransit.pl; frame-ancestors 'none'"
+	import access_log
+}
+
+www.krktransit.pl {
+	redir https://krktransit.pl{uri} permanent
+}
+
+api.krktransit.pl {
+	reverse_proxy 127.0.0.1:8001
+	encode gzip zstd
+	import security_headers
+	import access_log
+}

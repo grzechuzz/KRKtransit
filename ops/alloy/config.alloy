@@ -1,0 +1,174 @@
+local.file "grafana_cloud_token" {
+	filename  = "/etc/alloy/grafana-cloud-token"
+	is_secret = true
+}
+
+prometheus.remote_write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_PROMETHEUS_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_PROMETHEUS_USERNAME")
+			password = local.file.grafana_cloud_token.content
+		}
+	}
+
+	external_labels = {
+		environment = "production",
+	}
+}
+
+loki.write "grafana_cloud" {
+	endpoint {
+		url = sys.env("GRAFANA_CLOUD_LOKI_URL")
+
+		basic_auth {
+			username = sys.env("GRAFANA_CLOUD_LOKI_USERNAME")
+			password = local.file.grafana_cloud_token.content
+		}
+	}
+
+	external_labels = {
+		environment = "production",
+	}
+}
+
+prometheus.exporter.unix "host" {
+	disable_collectors = ["arp", "bonding", "btrfs", "edac", "fibrechannel", "infiniband", "ipvs", "nfs", "nfsd", "powersupplyclass", "rapl", "tapestats", "thermal_zone", "xfs", "zfs"]
+
+	filesystem {
+		fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$"
+		mount_points_exclude = "^/(dev|proc|run|sys|snap|var/lib/docker)($|/)"
+	}
+
+	netclass {
+		ignored_devices = "^(lo|docker[0-9]+|br-.+|veth.+)$"
+	}
+
+	netdev {
+		device_exclude = "^(lo|docker[0-9]+|br-.+|veth.+)$"
+	}
+}
+
+prometheus.scrape "host" {
+	targets         = prometheus.exporter.unix.host.targets
+	forward_to      = [prometheus.remote_write.grafana_cloud.receiver]
+	scrape_interval = "60s"
+	job_name        = "host"
+}
+
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal_container_name"]
+		regex         = "krktransit-(.+)-[0-9]+"
+		target_label  = "service"
+	}
+
+	rule {
+		source_labels = ["service"]
+		regex         = ".+"
+		target_label  = "stream"
+		replacement   = "container"
+	}
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		regex         = "(caddy|alloy)\\.service"
+		target_label  = "stream"
+		replacement   = "$1"
+	}
+
+	rule {
+		source_labels = ["__journal__systemd_unit", "__journal_unit"]
+		separator     = ";"
+		regex         = "(krktransit-deploy-[0-9a-f]+\\.service;.*|.*;krktransit-deploy-[0-9a-f]+\\.service)"
+		target_label  = "stream"
+		replacement   = "deploy"
+	}
+
+	rule {
+		source_labels = ["__journal__systemd_user_unit", "__journal_user_unit"]
+		separator     = ";"
+		regex         = "(krktransit-backup(-check)?)\\.service;.*|.*;(krktransit-backup(-check)?)\\.service"
+		target_label  = "stream"
+		replacement   = "$1$3"
+	}
+
+	rule {
+		source_labels = ["__journal__transport"]
+		regex         = "kernel"
+		target_label  = "stream"
+		replacement   = "kernel"
+	}
+
+	rule {
+		source_labels = ["stream"]
+		regex         = ".+"
+		action        = "keep"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+}
+
+loki.source.journal "system" {
+	forward_to    = [loki.process.journal.receiver]
+	relabel_rules = loki.relabel.journal.rules
+	max_age       = "12h"
+	labels        = {
+		job = "journal",
+	}
+}
+
+loki.process "journal" {
+	forward_to = [loki.write.grafana_cloud.receiver]
+
+	stage.match {
+		selector = "{stream=\"kernel\"} !~ \"(?i)(out of memory|oom-kill|oom_reaper|killed process)\""
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = "{stream=\"caddy\"} !~ \"^\\\\{\""
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = "{stream=\"caddy\"} !~ \"\\\"logger\\\":\\\"http\\\\.log\\\\.access\" |~ \"\\\"level\\\":\\\"(debug|info)\\\"\""
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = "{stream=\"caddy\"} |~ \"\\\"logger\\\":\\\"http\\\\.log\\\\.access\""
+
+		stage.json {
+			expressions = {
+				method   = "request.method",
+				host     = "request.host",
+				uri      = "request.uri",
+				proto    = "request.proto",
+				status   = "status",
+				duration = "duration",
+				size     = "size",
+			}
+		}
+
+		stage.regex {
+			source     = "uri"
+			expression = "^(?P<path>[^?]*)"
+		}
+
+		stage.template {
+			source   = "access"
+			template = "{\"method\":{{ toJson .method }},\"host\":{{ toJson .host }},\"path\":{{ toJson .path }},\"proto\":{{ toJson .proto }},\"status\":{{ toJson .status }},\"duration\":{{ toJson .duration }},\"size\":{{ toJson .size }}}"
+		}
+
+		stage.output {
+			source = "access"
+		}
+	}
+}

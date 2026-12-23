@@ -19,6 +19,22 @@ REPOSITORY = 'example/transit'
 TAG = 'v0.1.0-rc.1'
 
 
+OVERLAY = SCRIPTS.parent / 'compose.deploy.yaml'
+APPLICATION_CONTAINERS = (*deploy.ORDER, *deploy.MIGRATORS.values())
+MODULE_SERVICES = {migrator: service for service, migrator in deploy.MIGRATORS.items()}
+
+
+def overlay_services(text):
+    services, current = {}, None
+    for line in text.split('services:\n', 1)[1].splitlines():
+        if line.startswith('  ') and not line.startswith('   ') and line.endswith(':'):
+            current = line.strip()[:-1]
+            services[current] = []
+        elif current:
+            services[current].append(line.strip())
+    return services
+
+
 def release(tag=TAG, number='a'):
     return dict(version=tag, commit='a' * 40, runtime_sha256='c' * 64,
                 images={service: f'ghcr.io/{REPOSITORY}/{module}@sha256:{number * 64}'
@@ -229,6 +245,33 @@ class FakeCommands:
         if args[0] == 'run' and self.fail_one_shot:
             raise deploy.CommandFailure('Migration failed.')
         return ''
+
+
+class OverlayTests(unittest.TestCase):
+    def test_overlay_never_changes_infrastructure_services(self):
+        services = overlay_services(OVERLAY.read_text())
+        self.assertEqual(set(APPLICATION_CONTAINERS), set(services))
+        self.assertTrue(set(deploy.INFRASTRUCTURE).isdisjoint(services))
+
+    def test_every_application_container_logs_to_journald(self):
+        text = OVERLAY.read_text()
+        self.assertIn('x-application-logging: &application-logging\n  driver: journald\n', text)
+        for name, lines in overlay_services(text).items():
+            with self.subTest(service=name):
+                self.assertIn('logging: *application-logging', lines)
+
+    def test_rendered_release_override_keeps_application_logging(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name)
+            config = deploy.Config(root, root / 'state', 'fixture', REPOSITORY, OVERLAY, root / 'backup', root / 'docker')
+            deploy.prepare_state(config)
+            rendered = (deploy.Deployment(config).bundle({'release': release()}) / 'compose.release.yaml').read_text()
+        services = overlay_services(rendered)
+        self.assertEqual(set(APPLICATION_CONTAINERS), set(services))
+        for name, lines in services.items():
+            with self.subTest(service=name):
+                self.assertIn('logging: *application-logging', lines)
+                self.assertIn(f'image: {release()["images"][MODULE_SERVICES.get(name, name)]}', lines)
 
 
 class DeploymentTests(unittest.TestCase):
