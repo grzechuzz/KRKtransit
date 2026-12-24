@@ -38,7 +38,7 @@ prometheus.exporter.unix "host" {
 
 	filesystem {
 		fs_types_exclude     = "^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|mqueue|nsfs|overlay|proc|pstore|rpc_pipefs|securityfs|squashfs|sysfs|tmpfs|tracefs)$"
-		mount_points_exclude = "^/(dev|proc|run|sys|snap|var/lib/docker)($|/)"
+		mount_points_exclude = "^/(dev|proc|run|sys|snap|var/lib/docker|var/lib/alloy|var/log/journal|var/tmp)($|/)"
 	}
 
 	netclass {
