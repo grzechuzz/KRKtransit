@@ -55,7 +55,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [1h])) / 3600",
+          "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h])) / 3600",
           "legendFormat": "rps",
           "queryType": "instant"
         },
@@ -65,7 +65,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.5, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | unwrap duration [1h]) by (route)",
+          "expr": "quantile_over_time(0.5, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [1h]) by (route)",
           "legendFormat": "p50",
           "queryType": "instant"
         },
@@ -75,7 +75,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | unwrap duration [1h]) by (route)",
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [1h]) by (route)",
           "legendFormat": "p95",
           "queryType": "instant"
         },
@@ -85,7 +85,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | unwrap duration [1h]) by (route)",
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [1h]) by (route)",
           "legendFormat": "p99",
           "queryType": "instant"
         },
@@ -95,7 +95,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | status >= 400 | status < 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [1h]))",
+          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 400 | status < 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
           "legendFormat": "4xx",
           "queryType": "instant"
         },
@@ -105,7 +105,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | status >= 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [1h]))",
+          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
           "legendFormat": "5xx",
           "queryType": "instant"
         }
@@ -195,6 +195,105 @@
       ]
     },
     {
+      "type": "table",
+      "title": "Line statistics per line, last 1 h",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, sum by (line) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" [1h])))",
+          "legendFormat": "requests",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" | unwrap duration [1h]) by (line)",
+          "legendFormat": "p95",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" | unwrap duration [1h]) by (line)",
+          "legendFormat": "p99",
+          "queryType": "instant"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "p95|p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {},
+      "description": "Line statistics endpoints (/v1/lines/{line_number}/stats/...) grouped by line number, the 20 most requested lines.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "requests",
+              "Value #B": "p95",
+              "Value #C": "p99"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
       "type": "timeseries",
       "title": "API p95 response time",
       "datasource": {
@@ -208,7 +307,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | unwrap duration [5m]) by (route)",
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [5m]) by (route)",
           "legendFormat": "{{route}}",
           "queryType": "range"
         }
@@ -217,7 +316,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 10
+        "y": 18
       },
       "fieldConfig": {
         "defaults": {
@@ -241,7 +340,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | unwrap duration [5m]) by (route)",
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [5m]) by (route)",
           "legendFormat": "{{route}}",
           "queryType": "range"
         }
@@ -250,7 +349,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 10
+        "y": 18
       },
       "fieldConfig": {
         "defaults": {
@@ -274,7 +373,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (route) (rate({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [5m]))",
+          "expr": "sum by (route) (rate({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
           "legendFormat": "{{route}}",
           "queryType": "range"
         }
@@ -283,7 +382,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 10
+        "y": 18
       },
       "fieldConfig": {
         "defaults": {
@@ -307,7 +406,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | status >= 400 | status < 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [5m]))",
+          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 400 | status < 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
           "legendFormat": "4xx",
           "queryType": "range"
         },
@@ -317,7 +416,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | status >= 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" [5m]))",
+          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
           "legendFormat": "5xx",
           "queryType": "range"
         }
@@ -326,7 +425,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 18
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -359,7 +458,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 18
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -392,7 +491,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 18
+        "y": 26
       },
       "fieldConfig": {
         "defaults": {
@@ -425,7 +524,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 26
+        "y": 34
       },
       "fieldConfig": {
         "defaults": {},
@@ -460,7 +559,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 26
+        "y": 34
       },
       "fieldConfig": {
         "defaults": {},
@@ -480,7 +579,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 42
       },
       "panels": []
     },
@@ -507,7 +606,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 35
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -540,7 +639,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 35
+        "y": 43
       },
       "fieldConfig": {
         "defaults": {
@@ -558,7 +657,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 51
       },
       "panels": []
     },
@@ -586,7 +685,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 44
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -624,7 +723,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 44
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -669,7 +768,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 44
+        "y": 52
       },
       "fieldConfig": {
         "defaults": {
@@ -726,7 +825,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 51
+        "y": 59
       },
       "fieldConfig": {
         "defaults": {
@@ -771,7 +870,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 51
+        "y": 59
       },
       "fieldConfig": {
         "defaults": {
@@ -805,7 +904,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 51
+        "y": 59
       },
       "fieldConfig": {
         "defaults": {
@@ -823,7 +922,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 58
+        "y": 66
       },
       "panels": []
     },
@@ -862,7 +961,7 @@
         "h": 7,
         "w": 8,
         "x": 0,
-        "y": 59
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -907,7 +1006,7 @@
         "h": 7,
         "w": 8,
         "x": 8,
-        "y": 59
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -941,7 +1040,7 @@
         "h": 7,
         "w": 8,
         "x": 16,
-        "y": 59
+        "y": 67
       },
       "fieldConfig": {
         "defaults": {
@@ -959,7 +1058,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 66
+        "y": 74
       },
       "panels": []
     },
@@ -986,7 +1085,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 67
+        "y": 75
       },
       "fieldConfig": {
         "defaults": {},
@@ -1021,7 +1120,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 67
+        "y": 75
       },
       "fieldConfig": {
         "defaults": {},
@@ -1056,7 +1155,7 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 75
+        "y": 83
       },
       "fieldConfig": {
         "defaults": {},
@@ -1091,7 +1190,7 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 75
+        "y": 83
       },
       "fieldConfig": {
         "defaults": {},
@@ -1126,7 +1225,7 @@
         "h": 8,
         "w": 8,
         "x": 16,
-        "y": 75
+        "y": 83
       },
       "fieldConfig": {
         "defaults": {},
@@ -1141,6 +1240,17 @@
   ],
   "templating": {
     "list": [
+      {
+        "name": "line",
+        "label": "Line",
+        "type": "textbox",
+        "query": ".+",
+        "current": {
+          "text": ".+",
+          "value": ".+"
+        },
+        "description": "Regular expression for the line number of line statistics requests, for example 304 or 304|139. Other endpoints have no line and match only .+"
+      },
       {
         "name": "route",
         "label": "Endpoint",

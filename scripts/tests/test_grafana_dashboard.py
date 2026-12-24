@@ -11,6 +11,10 @@ def dashboard():
     return json.loads(DASHBOARD.read_text())
 
 
+def variable(document, name):
+    return next(item for item in document['templating']['list'] if item['name'] == name)
+
+
 def targets(document):
     return [target for panel in document['panels'] for target in panel.get('targets', [])]
 
@@ -24,7 +28,7 @@ class GrafanaDashboardTests(unittest.TestCase):
                 self.assertIn(target['datasource']['uid'], DATASOURCES)
 
     def test_endpoint_variable_lists_only_route_templates(self):
-        routes = dashboard()['templating']['list'][0]['query'].split(',')
+        routes = variable(dashboard(), 'route')['query'].split(',')
         self.assertIn('other', routes)
         for route in routes:
             with self.subTest(route=route):
@@ -36,6 +40,7 @@ class GrafanaDashboardTests(unittest.TestCase):
                 with self.subTest(expr=target['expr'][:60]):
                     self.assertIn('label_format route=', target['expr'])
                     self.assertIn('route=~"${route:regex}"', target['expr'])
+                    self.assertIn('line=~"${line}"', target['expr'])
 
     def test_dashboard_holds_no_account_identifiers(self):
         text = DASHBOARD.read_text()
