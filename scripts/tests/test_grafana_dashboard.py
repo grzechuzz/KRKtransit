@@ -42,6 +42,18 @@ class GrafanaDashboardTests(unittest.TestCase):
                     self.assertIn('route=~"${route:regex}"', target['expr'])
                     self.assertIn('line=~"${line}"', target['expr'])
 
+    def test_access_log_queries_select_one_host(self):
+        for target in targets(dashboard()):
+            if '|= "\\"method\\""' in target['expr']:
+                with self.subTest(expr=target['expr'][:60]):
+                    self.assertRegex(target['expr'], r'host="(api\.)?krktransit\.pl"')
+
+    def test_unwrapped_durations_drop_conversion_errors(self):
+        for target in targets(dashboard()):
+            if 'unwrap' in target['expr']:
+                with self.subTest(expr=target['expr'][:60]):
+                    self.assertIn('| unwrap duration | __error__="" [', target['expr'])
+
     def test_dashboard_holds_no_account_identifiers(self):
         text = DASHBOARD.read_text()
         self.assertIsNone(re.search(r'grafana\.net|glc_|"uid": "(?!\$\{|krktransit-overview)', text))
