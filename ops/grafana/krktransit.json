@@ -55,12 +55,22 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
+          "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
+          "legendFormat": "requests",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
           "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h])) / 3600",
           "legendFormat": "rps",
           "queryType": "instant"
         },
         {
-          "refId": "B",
+          "refId": "C",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -70,7 +80,7 @@
           "queryType": "instant"
         },
         {
-          "refId": "C",
+          "refId": "D",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -80,7 +90,7 @@
           "queryType": "instant"
         },
         {
-          "refId": "D",
+          "refId": "E",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -90,7 +100,17 @@
           "queryType": "instant"
         },
         {
-          "refId": "E",
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (hasPrefix \"/v1/trips/{\" $p) (hasPrefix \"/v1/shapes/{\" $p) (hasPrefix \"/v1/lines/{\" $p) }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration [1h]) by (route)",
+          "legendFormat": "max",
+          "queryType": "instant"
+        },
+        {
+          "refId": "G",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -100,7 +120,7 @@
           "queryType": "instant"
         },
         {
-          "refId": "F",
+          "refId": "H",
           "datasource": {
             "type": "loki",
             "uid": "${DS_LOKI}"
@@ -111,7 +131,7 @@
         }
       ],
       "gridPos": {
-        "h": 9,
+        "h": 11,
         "w": 24,
         "x": 0,
         "y": 1
@@ -122,7 +142,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "p50|p95|p99"
+              "options": "^(p50|p95|p99|max)$"
             },
             "properties": [
               {
@@ -132,13 +152,39 @@
               {
                 "id": "decimals",
                 "value": 3
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.3
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
               }
             ]
           },
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "4xx %|5xx %"
+              "options": "^(4xx %|5xx %)$"
             },
             "properties": [
               {
@@ -148,6 +194,52 @@
               {
                 "id": "decimals",
                 "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx %"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
               }
             ]
           },
@@ -170,7 +262,7 @@
         ]
       },
       "options": {},
-      "description": "Rate, errors and duration per endpoint template, computed from Caddy access logs.",
+      "description": "Rate, errors and duration per endpoint template, computed from Caddy access logs. Response times are green below 0.3 s, orange below 1 s and red above.",
       "transformations": [
         {
           "id": "merge",
@@ -183,13 +275,27 @@
               "Time": true
             },
             "renameByName": {
-              "Value #A": "requests/s",
-              "Value #B": "p50",
-              "Value #C": "p95",
-              "Value #D": "p99",
-              "Value #E": "4xx %",
-              "Value #F": "5xx %"
+              "route": "endpoint",
+              "Value #A": "requests",
+              "Value #B": "requests/s",
+              "Value #C": "p50",
+              "Value #D": "p95",
+              "Value #E": "p99",
+              "Value #F": "max",
+              "Value #G": "4xx %",
+              "Value #H": "5xx %"
             }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
           }
         }
       ]
@@ -234,10 +340,10 @@
         }
       ],
       "gridPos": {
-        "h": 8,
+        "h": 6,
         "w": 24,
         "x": 0,
-        "y": 10
+        "y": 12
       },
       "fieldConfig": {
         "defaults": {},
@@ -261,7 +367,7 @@
         ]
       },
       "options": {},
-      "description": "Line statistics endpoints (/v1/lines/{line_number}/stats/...) grouped by line number, the 20 most requested lines.",
+      "description": "Line statistics endpoints (/v1/lines/{line_number}/stats/...) grouped by line number, the 20 most requested lines. Percentiles need several requests per line to mean anything.",
       "transformations": [
         {
           "id": "merge",
@@ -324,7 +430,16 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
     },
     {
       "type": "timeseries",
@@ -357,7 +472,16 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
     },
     {
       "type": "timeseries",
@@ -390,7 +514,16 @@
         },
         "overrides": []
       },
-      "options": {}
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
     },
     {
       "type": "timeseries",
