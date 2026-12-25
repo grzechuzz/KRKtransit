@@ -11,11 +11,11 @@ import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcCallSettings;
 
 @ConfigurationProperties("public-api")
 public record PublicApiProperties(List<String> allowedOrigins, Statistics statistics, Schedule schedule,
-                                  LiveVehicles liveVehicles, Prediction prediction, RateLimits rateLimits) {
+                                  LiveVehicles liveVehicles, Prediction prediction, Quality quality, RateLimits rateLimits) {
     public PublicApiProperties {
         allowedOrigins = List.copyOf(allowedOrigins);
         if (allowedOrigins.isEmpty()) throw new IllegalArgumentException("At least one allowed origin is required");
-        requirePresent(statistics, schedule, liveVehicles, prediction, rateLimits);
+        requirePresent(statistics, schedule, liveVehicles, prediction, quality, rateLimits);
     }
 
     private static void requirePresent(Object... sections) {
@@ -92,6 +92,15 @@ public record PublicApiProperties(List<String> allowedOrigins, Statistics statis
 
         @Override
         public String toString() { return "Prediction[address=" + address + ", deadline=" + deadline + "]"; }
+    }
+
+    public record Quality(boolean enabled, String cityId, Duration interval, Duration eventsDeadline, int maximumTripsPerCycle,
+                          int maximumPending, Duration maximumAge, Duration lookback) {
+        public Quality {
+            if (cityId == null || cityId.isBlank()) throw new IllegalArgumentException("Quality city ID is required");
+            requirePositive(interval, eventsDeadline, maximumAge, lookback);
+            requirePositive(maximumTripsPerCycle, maximumPending);
+        }
     }
 
     public record RateLimits(int maximumTrackedClients, List<Route> routes) {

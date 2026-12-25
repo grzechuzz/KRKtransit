@@ -54,6 +54,15 @@ public-api:
     token: ${PUBLIC_API_PREDICTION_TOKEN:}
     deadline: 300ms
     lines: ${PUBLIC_API_PREDICTION_LINES:139,163,179,304,578}
+  quality:
+    enabled: ${PUBLIC_API_QUALITY_ENABLED:false}
+    city-id: krakow
+    interval: 60s
+    events-deadline: 5s
+    maximum-trips-per-cycle: 60
+    maximum-pending: 20000
+    maximum-age: 90m
+    lookback: 2m
   rate-limits:
     maximum-tracked-clients: 100000
     routes:

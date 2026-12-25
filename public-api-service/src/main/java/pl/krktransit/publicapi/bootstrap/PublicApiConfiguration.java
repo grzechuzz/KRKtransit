@@ -7,12 +7,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.grpc.client.GrpcChannelFactory;
 import pl.krktransit.publicapi.adapter.outbound.grpc.CachedScheduleSource;
+import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcArrivalEventSource;
+import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcCallSettings;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcOperatorForecastSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcPredictionSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcScheduleSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcStatisticsSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcVehiclePositionsSource;
 import pl.krktransit.publicapi.application.delaymap.LineDelayMap;
+import pl.krktransit.publicapi.application.quality.ArrivalEventSource;
+import pl.krktransit.publicapi.application.quality.QualitySampler;
+import pl.krktransit.publicapi.application.quality.QualitySettings;
 import pl.krktransit.publicapi.application.upcoming.ArrivalTally;
 import pl.krktransit.publicapi.application.schedule.ScheduleLookups;
 import pl.krktransit.publicapi.application.schedule.ScheduleSource;
@@ -105,6 +110,29 @@ class PublicApiConfiguration {
 
     @Bean
     ArrivalTally arrivalTally() { return new ArrivalTally(); }
+
+    @Bean
+    ArrivalEventSource arrivalEventSource(ManagedChannel statisticsChannel, PublicApiProperties properties) {
+        var statistics = properties.statistics();
+        return new GrpcArrivalEventSource(statisticsChannel,
+                new GrpcCallSettings(statistics.token(), properties.quality().eventsDeadline()));
+    }
+
+    @Bean
+    QualitySampler qualitySampler(LiveVehicles vehicles, PositionSnapshot positions, ScheduleLookups schedule,
+                                  PredictionSource predictions, OperatorForecastSource forecasts, ArrivalEventSource arrivals,
+                                  PublicApiProperties properties, Clock clock) {
+        var quality = properties.quality();
+        var settings = new QualitySettings(quality.cityId(), properties.prediction().lines(), quality.maximumTripsPerCycle(),
+                quality.maximumPending(), quality.maximumAge(), quality.lookback());
+        return new QualitySampler(vehicles, positions, schedule, predictions, forecasts, arrivals, settings, clock);
+    }
+
+    @Bean(destroyMethod = "close")
+    QualityReports qualityReports(QualitySampler sampler, PublicApiProperties properties) {
+        var quality = properties.quality();
+        return new QualityReports(sampler, quality.enabled(), quality.interval());
+    }
 
     @Bean(destroyMethod = "close")
     HealthReports healthReports(ArrivalTally tally) {

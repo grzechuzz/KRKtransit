@@ -301,6 +301,7 @@ services:
       PUBLIC_API_LIVE_VEHICLES_TOKEN: ${LIVE_VEHICLES_GRPC_TOKEN:?run scripts/generate-env.sh}
       PUBLIC_API_PREDICTION_ADDRESS: static://prediction:9093
       PUBLIC_API_PREDICTION_TOKEN: ${PREDICTION_GRPC_TOKEN:?run scripts/generate-env.sh}
+      PUBLIC_API_QUALITY_ENABLED: ${PUBLIC_API_QUALITY_ENABLED:-false}
     ports:
       - 127.0.0.1:${PUBLIC_API_HOST_PORT:-8080}:8000
     networks:
