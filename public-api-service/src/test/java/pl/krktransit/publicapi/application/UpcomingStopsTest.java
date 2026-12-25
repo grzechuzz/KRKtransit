@@ -27,6 +27,7 @@ import pl.krktransit.publicapi.application.schedule.TripStop;
 import pl.krktransit.publicapi.application.schedule.TripStops;
 import pl.krktransit.publicapi.application.schedule.TripSummaries;
 import pl.krktransit.publicapi.application.upcoming.ArrivalSource;
+import pl.krktransit.publicapi.application.upcoming.ArrivalTally;
 import pl.krktransit.publicapi.application.upcoming.OperatorForecast;
 import pl.krktransit.publicapi.application.upcoming.OperatorForecast.ForecastedStop;
 import pl.krktransit.publicapi.application.upcoming.PredictedDelays;
@@ -54,6 +55,7 @@ class UpcomingStopsTest {
     private final List<String> forecastRequests = new ArrayList<>();
     private PredictedDelays delays = PredictedDelays.NONE;
     private OperatorForecast forecast = OperatorForecast.NONE;
+    private final ArrivalTally tally = new ArrivalTally();
     private final UpcomingStops upcoming = new UpcomingStops(new PositionSnapshot(positions, Duration.ofSeconds(3), clock),
             new ScheduleLookups(schedule), request -> {
                 predictionRequests.add(request);
@@ -61,7 +63,7 @@ class UpcomingStopsTest {
             }, tripId -> {
                 forecastRequests.add(tripId);
                 return forecast;
-            }, Set.of("139"));
+            }, Set.of("139"), tally);
 
     @Test
     void travellingTowardsAStopListsItAndTheFourAfterIt() {
@@ -287,6 +289,8 @@ class UpcomingStopsTest {
         assertThat(stops).extracting(UpcomingStop::predictionSource).containsExactly(ArrivalSource.ML, null, null, null);
         assertThat(stops.get(1).predictedArrival()).isNull();
         assertThat(forecastRequests).isEmpty();
+        assertThat(tally.drain()).isEqualTo(new ArrivalTally.Counts(1, 3, 0, 0));
+        assertThat(tally.drain()).isEqualTo(new ArrivalTally.Counts(0, 0, 0, 0));
     }
 
     @Test
@@ -313,6 +317,7 @@ class UpcomingStopsTest {
         assertThat(stops).extracting(UpcomingStop::predictionSource).containsOnly(ArrivalSource.OPERATOR);
         assertThat(forecastRequests).containsExactly(TRIP);
         assertThat(predictionRequests).isEmpty();
+        assertThat(tally.drain()).isEqualTo(new ArrivalTally.Counts(0, 0, 3, 0));
     }
 
     @Test

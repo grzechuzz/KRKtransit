@@ -17,6 +17,7 @@ import pl.krktransit.realtime.ingestion.adapter.outbound.redis.RedisObservationS
 import pl.krktransit.realtime.ingestion.adapter.outbound.redis.StreamRoutes;
 import pl.krktransit.realtime.ingestion.application.collection.CollectEndpoint;
 import pl.krktransit.realtime.ingestion.application.collection.EndpointBackoff;
+import pl.krktransit.realtime.ingestion.application.collection.FeedHealthBoard;
 
 @Configuration(proxyBeanMethods = false)
 class RealtimeConfiguration {
@@ -64,11 +65,17 @@ class RealtimeConfiguration {
         return new CollectEndpoint(fetcher, decoder, sink, clock);
     }
 
+    @Bean
+    FeedHealthBoard feedHealthBoard(RealtimeProperties properties, Clock clock) {
+        return new FeedHealthBoard(properties.endpoints(), clock);
+    }
+
     @Bean(destroyMethod = "close")
-    EndpointPollers endpointPollers(RealtimeProperties properties, CollectEndpoint collect, RedisObservationSink sink) {
+    EndpointPollers endpointPollers(RealtimeProperties properties, CollectEndpoint collect, RedisObservationSink sink,
+                                    FeedHealthBoard health) {
         return new EndpointPollers(properties.endpoints(), collect, sink, () -> new EndpointBackoff(
                 properties.pollDelay(), properties.failureDelays(), properties.failureJitter(),
-                RandomGenerator.getDefault()), properties.shutdownTimeout());
+                RandomGenerator.getDefault()), health, properties.shutdownTimeout());
     }
 
     @Bean
@@ -84,8 +91,10 @@ class RealtimeConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnProperty(name = "realtime.jobs-enabled", havingValue = "true", matchIfMissing = true)
     CollectionJobs collectionJobs(RealtimeProperties properties, RedisObservationSink sink, EndpointPollers pollers,
-                                  PublicationStatistics statistics, ThreadPoolTaskScheduler realtimeReportExecutor,
+                                  PublicationStatistics statistics, FeedHealthBoard health, Clock clock,
+                                  ThreadPoolTaskScheduler realtimeReportExecutor,
                                   ConfigurableApplicationContext context) {
-        return new CollectionJobs(properties, sink, pollers, statistics, realtimeReportExecutor, context);
+        return new CollectionJobs(properties, sink, pollers, statistics, health, clock, realtimeReportExecutor,
+                context);
     }
 }

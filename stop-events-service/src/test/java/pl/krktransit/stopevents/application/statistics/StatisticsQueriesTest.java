@@ -135,6 +135,26 @@ class StatisticsQueriesTest {
     }
 
     @Test
+    void loadReportsQueriesInFlightAndRejectionsSinceTheLastDrain() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        StatisticsReader reader = (kind, query, cancellation) -> { entered.countDown(); await(release); return RESULT; };
+        try (var queries = service(reader, new MemoryCache(), 1);
+             var callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var active = callers.submit(() -> queries.get(Statistic.TREND, QUERY, new QueryCancellation()));
+            assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> queries.get(Statistic.TREND, query("503", QUERY.startDate()), new QueryCancellation()))
+                    .isInstanceOf(StatisticsFailure.class);
+
+            assertThat(queries.drainLoad()).isEqualTo(new StatisticsLoad(1, 1, 1));
+            assertThat(queries.drainLoad().rejected()).isZero();
+            release.countDown();
+            assertThat(active.get(5, TimeUnit.SECONDS)).isEqualTo(RESULT);
+            org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> queries.drainLoad().inFlight() == 0);
+        }
+    }
+
+    @Test
     void validatesFutureDatesAgainstWarsawBeforeReadingTheCache() {
         var reads = new AtomicInteger();
         try (var queries = service((kind, query, cancellation) -> { reads.incrementAndGet(); return RESULT; }, new MemoryCache(), 2)) {

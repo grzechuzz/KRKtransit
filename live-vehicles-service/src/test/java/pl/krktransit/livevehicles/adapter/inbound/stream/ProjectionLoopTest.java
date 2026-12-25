@@ -17,6 +17,7 @@ import pl.krktransit.livevehicles.adapter.outbound.memory.InMemoryTripForecasts;
 import pl.krktransit.livevehicles.adapter.outbound.memory.InMemoryVehiclePositions;
 import pl.krktransit.livevehicles.application.ObservationFailure;
 import pl.krktransit.livevehicles.application.ObservationSource;
+import pl.krktransit.livevehicles.application.ProjectionHealth;
 import pl.krktransit.livevehicles.domain.SourceId;
 import pl.krktransit.livevehicles.domain.StopProgress;
 import pl.krktransit.livevehicles.domain.StreamId;
@@ -32,8 +33,9 @@ class ProjectionLoopTest {
         var positions = new InMemoryVehiclePositions(Duration.ofMinutes(10), 10);
         var forecasts = new InMemoryTripForecasts(Duration.ofMinutes(5), 10);
         var failure = new AtomicReference<Throwable>();
+        var health = new ProjectionHealth(Set.of(source), now.minusSeconds(60));
         try (var loop = new ProjectionLoop(input, positions, forecasts, Set.of(source), Duration.ofMinutes(10),
-                Duration.ofMillis(1), Duration.ofSeconds(2), Clock.fixed(now, java.time.ZoneOffset.UTC))) {
+                Duration.ofMillis(1), Duration.ofSeconds(2), Clock.fixed(now, java.time.ZoneOffset.UTC), health)) {
             var first = new VehiclePosition(source, source.scope("trip"), null, "A", 50, 20, null,
                     now.minusSeconds(1), now.minusSeconds(1), StreamId.parse("20-0"), StopProgress.NONE);
             var second = new VehiclePosition(source, source.scope("trip"), null, "A", 51, 21, null,
@@ -48,6 +50,8 @@ class ProjectionLoopTest {
             assertThat(input.starts.get()).isEqualTo(2);
             assertThat(input.lastCursor.get()).isEqualTo("60-0");
             assertThat(failure.get()).isNull();
+            assertThat(health.lastCycle()).isEqualTo(now);
+            assertThat(health.lastConsumed()).containsEntry(source, Instant.ofEpochMilli(60));
         }
     }
 

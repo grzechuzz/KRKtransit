@@ -24,6 +24,7 @@ import pl.krktransit.realtime.ingestion.application.collection.CollectEndpoint;
 import pl.krktransit.realtime.ingestion.application.collection.DecodedFeed;
 import pl.krktransit.realtime.ingestion.application.collection.EndpointBackoff;
 import pl.krktransit.realtime.ingestion.application.collection.EntityRejection;
+import pl.krktransit.realtime.ingestion.application.collection.FeedHealthBoard;
 import pl.krktransit.realtime.ingestion.application.collection.FetchFailure;
 import pl.krktransit.realtime.ingestion.application.port.FeedDecoder;
 import pl.krktransit.realtime.ingestion.application.port.FeedFetcher;
@@ -96,7 +97,7 @@ class EndpointPollersTest {
             public void awaitCapacity() throws InterruptedException { capacity.await(); }
         };
         pollers = new EndpointPollers(List.of(HEALTHY), collect(fetcher, blocked), blocked, this::backoff,
-                Duration.ofSeconds(5), recordingSleeper(1));
+                health(List.of(HEALTHY)), Duration.ofSeconds(5), recordingSleeper(1));
 
         pollers.start((thread, failure) -> crashes.add(failure));
         Thread.sleep(200);
@@ -113,8 +114,8 @@ class EndpointPollersTest {
         var polls = new AtomicInteger();
         FeedDecoder decoder = feed -> new DecodedFeed(List.of(), sequence.get(polls.getAndIncrement()));
         var collect = new CollectEndpoint(endpoint -> Optional.of(new byte[0]), decoder, new OpenSink(), Clock.systemUTC());
-        pollers = new EndpointPollers(List.of(HEALTHY), collect, new OpenSink(), this::backoff, Duration.ofSeconds(5),
-                recordingSleeper(sequence.size()));
+        pollers = new EndpointPollers(List.of(HEALTHY), collect, new OpenSink(), this::backoff,
+                health(List.of(HEALTHY)), Duration.ofSeconds(5), recordingSleeper(sequence.size()));
 
         pollers.start((thread, failure) -> crashes.add(failure));
 
@@ -126,7 +127,7 @@ class EndpointPollersTest {
     @Test
     void closeInterruptsSleepingAndWaitingLoops() {
         pollers = new EndpointPollers(List.of(HEALTHY, FAILING), collect(endpoint -> Optional.of(new byte[0]), new OpenSink()),
-                new OpenSink(), this::backoff, Duration.ofSeconds(5));
+                new OpenSink(), this::backoff, health(List.of(HEALTHY, FAILING)), Duration.ofSeconds(5));
         pollers.start((thread, failure) -> crashes.add(failure));
 
         long started = System.nanoTime();
@@ -149,7 +150,11 @@ class EndpointPollersTest {
 
     private EndpointPollers pollers(FeedFetcher fetcher, ObservationSink sink, int sleepsPerEndpoint) {
         return new EndpointPollers(List.of(HEALTHY, FAILING), collect(fetcher, sink), sink, this::backoff,
-                Duration.ofSeconds(5), recordingSleeper(sleepsPerEndpoint));
+                health(List.of(HEALTHY, FAILING)), Duration.ofSeconds(5), recordingSleeper(sleepsPerEndpoint));
+    }
+
+    private static FeedHealthBoard health(List<Endpoint> endpoints) {
+        return new FeedHealthBoard(endpoints, Clock.systemUTC());
     }
 
     private static CollectEndpoint collect(FeedFetcher fetcher, ObservationSink sink) {

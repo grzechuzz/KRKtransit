@@ -2,14 +2,18 @@ package pl.krktransit.livevehicles.adapter.inbound.stream;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import pl.krktransit.livevehicles.application.ObservationFailure;
 import pl.krktransit.livevehicles.application.ObservationSource;
+import pl.krktransit.livevehicles.application.ProjectionHealth;
 import pl.krktransit.livevehicles.application.TripForecasts;
 import pl.krktransit.livevehicles.application.VehiclePositions;
 import pl.krktransit.livevehicles.domain.SourceId;
+import pl.krktransit.livevehicles.domain.StreamId;
 
 public final class ProjectionLoop implements AutoCloseable {
     private static final System.Logger LOG = System.getLogger(ProjectionLoop.class.getName());
@@ -21,11 +25,13 @@ public final class ProjectionLoop implements AutoCloseable {
     private final Duration retryDelay;
     private final Duration shutdownTimeout;
     private final Clock clock;
+    private final ProjectionHealth health;
     private final AtomicBoolean running = new AtomicBoolean();
     private Thread worker;
 
     public ProjectionLoop(ObservationSource source, VehiclePositions positions, TripForecasts forecasts, Set<SourceId> sources,
-                          Duration replayWindow, Duration retryDelay, Duration shutdownTimeout, Clock clock) {
+                          Duration replayWindow, Duration retryDelay, Duration shutdownTimeout, Clock clock,
+                          ProjectionHealth health) {
         this.source = source;
         this.positions = positions;
         this.forecasts = forecasts;
@@ -34,6 +40,7 @@ public final class ProjectionLoop implements AutoCloseable {
         this.retryDelay = retryDelay;
         this.shutdownTimeout = shutdownTimeout;
         this.clock = clock;
+        this.health = health;
     }
 
     public synchronized void start(Thread.UncaughtExceptionHandler failureHandler) {
@@ -62,6 +69,7 @@ public final class ProjectionLoop implements AutoCloseable {
     private Map<SourceId, String> readAndProject(Map<SourceId, String> cursors) {
         var batch = source.read(resumeFrom(cursors));
         project(batch);
+        recordProgress(batch.cursors());
         return batch.cursors();
     }
 
@@ -74,6 +82,22 @@ public final class ProjectionLoop implements AutoCloseable {
         for (var position : batch.positions()) positions.accept(position, clock.instant());
         for (var forecast : batch.forecasts()) forecasts.accept(forecast, clock.instant());
     }
+
+    private void recordProgress(Map<SourceId, String> cursors) {
+        cursors.forEach((source, cursor) -> entryTime(cursor).ifPresent(time -> health.consumed(source, time)));
+        health.cycled(clock.instant());
+    }
+
+    private static Optional<Instant> entryTime(String cursor) {
+        return parsed(cursor).map(StreamId::milliseconds).filter(ProjectionLoop::isEntryTime).map(Instant::ofEpochMilli);
+    }
+
+    private static Optional<StreamId> parsed(String cursor) {
+        try { return Optional.of(StreamId.parse(cursor)); }
+        catch (IllegalArgumentException notAnEntry) { return Optional.empty(); }
+    }
+
+    private static boolean isEntryTime(long milliseconds) { return milliseconds > 0; }
 
     private void reportRecovery(boolean failed) {
         if (failed) LOG.log(System.Logger.Level.INFO, "Live observation Redis recovered");

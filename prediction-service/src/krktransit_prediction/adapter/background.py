@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from krktransit_prediction.application.event_projection import EventProjection
 from krktransit_prediction.application.event_sync import LineEventSync, SyncResult
 from krktransit_prediction.application.ports import Clock, LineEventsUnavailable
-from krktransit_prediction.application.prediction_stats import PredictionStats, StatsSummary
+from krktransit_prediction.application.prediction_stats import EmptyReason, PredictionStats, StatsSummary
 
 LOG = logging.getLogger(__name__)
 
@@ -47,6 +47,7 @@ class ProjectionRefresher:
         self._stats = stats
         self._clock = clock
         self._available = True
+        self._started = clock()
         self._last_success: dict[str, datetime] = {}
 
     def refresh_all(self) -> None:
@@ -58,6 +59,9 @@ class ProjectionRefresher:
         if len(self._last_success) < len(self._lines):
             return None
         return min(self._last_success.values())
+
+    def stalest_refresh(self) -> datetime:
+        return min((self._last_success.get(line, self._started) for line in self._lines), default=self._started)
 
     def _refresh(self, line: str) -> None:
         try:
@@ -94,13 +98,39 @@ class SummaryReporter:
         self._clock = clock
 
     def report(self) -> None:
-        LOG.info("Summary: %s, projection age %s", describe(self._stats.drain()), self._projection_age())
+        summary = self._stats.drain()
+        LOG.info("Summary: %s, projection age %s", describe(summary), describe_age(self._projection_age_seconds()))
+        LOG.info("%s", health_line(summary, self._seconds_since(self._refresher.stalest_refresh())))
 
-    def _projection_age(self) -> str:
+    def _projection_age_seconds(self) -> int | None:
         oldest = self._refresher.oldest_success()
         if oldest is None:
-            return "unknown (not every line read yet)"
-        return f"{(self._clock() - oldest).total_seconds():.0f} s"
+            return None
+        return self._seconds_since(oldest)
+
+    def _seconds_since(self, moment: datetime) -> int:
+        return round((self._clock() - moment).total_seconds())
+
+
+def describe_age(age: int | None) -> str:
+    if age is None:
+        return "unknown (not every line read yet)"
+    return f"{age} s"
+
+
+def health_line(summary: StatsSummary, loop_age: int) -> str:
+    fields = [f"computed_1m={summary.computed}", f"cache_hits_1m={summary.cache_hits}",
+              f"events_fetched_1m={summary.events_fetched}"]
+    fields += [f"empty_{reason.value}_1m={summary.empty.get(reason, 0)}" for reason in EmptyReason]
+    fields += _mean_field(summary)
+    fields.append(f"loop_age_s={loop_age}")
+    return "event=prediction_health " + " ".join(fields)
+
+
+def _mean_field(summary: StatsSummary) -> list[str]:
+    if summary.mean_computation_ms is None:
+        return []
+    return [f"mean_computation_ms={summary.mean_computation_ms:.1f}"]
 
 
 def describe(summary: StatsSummary) -> str:

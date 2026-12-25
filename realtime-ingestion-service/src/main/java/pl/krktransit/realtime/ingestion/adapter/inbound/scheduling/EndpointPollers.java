@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import pl.krktransit.realtime.ingestion.application.collection.CollectEndpoint;
 import pl.krktransit.realtime.ingestion.application.collection.EndpointBackoff;
+import pl.krktransit.realtime.ingestion.application.collection.FeedHealthBoard;
 import pl.krktransit.realtime.ingestion.application.collection.EntityRejection;
 import pl.krktransit.realtime.ingestion.application.collection.FetchFailure;
 import pl.krktransit.realtime.ingestion.application.collection.PollResult;
@@ -20,18 +21,20 @@ public final class EndpointPollers implements AutoCloseable {
     private final CollectEndpoint collect;
     private final ObservationSink sink;
     private final Supplier<EndpointBackoff> backoffs;
+    private final FeedHealthBoard health;
     private final Sleeper sleeper;
     private final Duration shutdownTimeout;
     private final List<Thread> workers = new ArrayList<>();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     public EndpointPollers(List<Endpoint> endpoints, CollectEndpoint collect, ObservationSink sink,
-                           Supplier<EndpointBackoff> backoffs, Duration shutdownTimeout) {
-        this(endpoints, collect, sink, backoffs, shutdownTimeout, Thread::sleep);
+                           Supplier<EndpointBackoff> backoffs, FeedHealthBoard health, Duration shutdownTimeout) {
+        this(endpoints, collect, sink, backoffs, health, shutdownTimeout, Thread::sleep);
     }
 
     EndpointPollers(List<Endpoint> endpoints, CollectEndpoint collect, ObservationSink sink,
-                    Supplier<EndpointBackoff> backoffs, Duration shutdownTimeout, Sleeper sleeper) {
+                    Supplier<EndpointBackoff> backoffs, FeedHealthBoard health, Duration shutdownTimeout,
+                    Sleeper sleeper) {
         if (!hasUniqueEndpoints(endpoints)) {
             throw new IllegalArgumentException("Each realtime endpoint must be unique");
         }
@@ -39,6 +42,7 @@ public final class EndpointPollers implements AutoCloseable {
         this.collect = collect;
         this.sink = sink;
         this.backoffs = backoffs;
+        this.health = health;
         this.shutdownTimeout = shutdownTimeout;
         this.sleeper = sleeper;
     }
@@ -94,6 +98,7 @@ public final class EndpointPollers implements AutoCloseable {
         PollResult result = collect.collect(endpoint);
         Duration delay = backoff.next(result);
         report(endpoint, result, previousFailures, backoff.consecutiveFailures(), delay);
+        health.record(endpoint, result, backoff.consecutiveFailures());
         var rejections = reportRejectionChange(endpoint, result, reportedRejections);
         sleeper.sleep(delay);
         return rejections;

@@ -2,6 +2,7 @@ package pl.krktransit.livevehicles.bootstrap;
 
 import java.net.InetAddress;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -16,6 +17,7 @@ import pl.krktransit.livevehicles.adapter.outbound.memory.InMemoryTripForecasts;
 import pl.krktransit.livevehicles.adapter.outbound.memory.InMemoryVehiclePositions;
 import pl.krktransit.livevehicles.application.LiveVehicleQueries;
 import pl.krktransit.livevehicles.application.ObservationSource;
+import pl.krktransit.livevehicles.application.ProjectionHealth;
 import pl.krktransit.livevehicles.application.TripForecasts;
 import pl.krktransit.livevehicles.application.VehiclePositions;
 
@@ -71,9 +73,19 @@ class LiveVehiclesConfiguration {
 
     @Bean(destroyMethod = "close")
     ProjectionLoop projectionLoop(ObservationSource source, VehiclePositions positions, TripForecasts forecasts,
-                                  LiveVehiclesProperties properties, Clock clock) {
+                                  LiveVehiclesProperties properties, Clock clock, ProjectionHealth health) {
         return new ProjectionLoop(source, positions, forecasts, properties.sourceIds(), properties.replayWindow(),
-                properties.retryDelay(), properties.shutdownTimeout(), clock);
+                properties.retryDelay(), properties.shutdownTimeout(), clock, health);
+    }
+
+    @Bean
+    ProjectionHealth projectionHealth(LiveVehiclesProperties properties, Clock clock) {
+        return new ProjectionHealth(properties.sourceIds(), clock.instant());
+    }
+
+    @Bean(destroyMethod = "close")
+    HealthReports healthReports(ProjectionHealth health, VehiclePositions positions, Clock clock) {
+        return new HealthReports(new HealthReport(health, positions, clock)::lines, Duration.ofMinutes(1));
     }
 
     @Bean

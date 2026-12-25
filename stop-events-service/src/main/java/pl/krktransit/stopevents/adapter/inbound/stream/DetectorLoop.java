@@ -16,6 +16,7 @@ import pl.krktransit.stopevents.application.port.ObservationSource;
 import pl.krktransit.stopevents.application.port.StopEventStore;
 import pl.krktransit.stopevents.application.port.StorageFailure;
 import pl.krktransit.stopevents.application.processing.BatchOutcome;
+import pl.krktransit.stopevents.application.processing.DetectionHealth;
 import pl.krktransit.stopevents.application.processing.ProcessObservationBatch;
 import pl.krktransit.stopevents.domain.source.SourceId;
 
@@ -30,6 +31,7 @@ public final class DetectorLoop implements AutoCloseable {
     private final List<Duration> failureDelays;
     private final Duration shutdownTimeout;
     private final Clock clock;
+    private final DetectionHealth health;
     private final Map<SourceId, String> cursors = new LinkedHashMap<>();
     private final Map<SourceId, Instant> pausedUntil = new HashMap<>();
     private final Map<SourceId, Integer> scheduleFailures = new HashMap<>();
@@ -40,7 +42,8 @@ public final class DetectorLoop implements AutoCloseable {
 
     public DetectorLoop(DetectorOwnership ownership, ObservationSource input, DetectorStateStore state,
                         StopEventStore events, ProcessObservationBatch process, Set<SourceId> sources,
-                        List<Duration> failureDelays, Duration shutdownTimeout, Clock clock) {
+                        List<Duration> failureDelays, Duration shutdownTimeout, Clock clock,
+                        DetectionHealth health) {
         this.ownership = ownership;
         this.input = input;
         this.state = state;
@@ -50,6 +53,7 @@ public final class DetectorLoop implements AutoCloseable {
         this.failureDelays = List.copyOf(failureDelays);
         this.shutdownTimeout = shutdownTimeout;
         this.clock = clock;
+        this.health = health;
     }
 
     public void start(Thread.UncaughtExceptionHandler failureHandler) {
@@ -72,6 +76,7 @@ public final class DetectorLoop implements AutoCloseable {
             try {
                 cycle();
                 storageFailures = 0;
+                health.cycled(clock.instant());
             } catch (StorageFailure failure) {
                 process.requireRecovery(sources);
                 reload = true;
@@ -110,6 +115,9 @@ public final class DetectorLoop implements AutoCloseable {
 
     private void accept(BatchOutcome outcome) {
         cursors.putAll(outcome.cursors());
+        outcome.cursors().forEach((source, cursor) ->
+                StreamIds.time(cursor).ifPresent(time -> health.consumed(source, time)));
+        health.stored(outcome.eventCount(), clock.instant());
         outcome.cursors().keySet().forEach(source -> {
             scheduleFailures.remove(source);
             pausedUntil.remove(source);
