@@ -150,7 +150,7 @@ class StatisticsQueriesTest {
             assertThat(queries.drainLoad().rejected()).isZero();
             release.countDown();
             assertThat(active.get(5, TimeUnit.SECONDS)).isEqualTo(RESULT);
-            assertThat(queries.drainLoad().inFlight()).isZero();
+            org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(5)).until(() -> queries.drainLoad().inFlight() == 0);
         }
     }
 
