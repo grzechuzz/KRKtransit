@@ -263,7 +263,7 @@
               "datasourceUid": "${DS_PROMETHEUS}",
               "model": {
                 "refId": "A",
-                "expr": "sum(increase(loki_write_dropped_entries_total[15m])) + sum(increase(prometheus_remote_storage_samples_failed_total[15m]))",
+                "expr": "(sum(increase(loki_write_dropped_entries_total[15m])) or vector(0)) + (sum(increase(prometheus_remote_storage_samples_failed_total[15m])) or vector(0)) + (sum(increase(prometheus_remote_storage_samples_dropped_total[15m])) or vector(0))",
                 "instant": true,
                 "range": false
               }
@@ -362,7 +362,7 @@
           "execErrState": "Error",
           "for": "0s",
           "annotations": {
-            "summary": "The kernel killed a process because the host ran out of memory"
+            "summary": "The kernel killed a process after running out of memory on the host or in a container"
           },
           "labels": {},
           "isPaused": false,
