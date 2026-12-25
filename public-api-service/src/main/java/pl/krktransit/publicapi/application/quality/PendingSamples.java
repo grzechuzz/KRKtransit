@@ -4,15 +4,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 final class PendingSamples {
     private final int maximum;
     private final Duration maximumAge;
     private final Map<TargetKey, List<Sample>> pending = new HashMap<>();
     private final Map<TargetKey, Instant> arrived = new HashMap<>();
+    private final Set<TargetKey> estimatedOnly = new HashSet<>();
     private volatile int size;
 
     PendingSamples(int maximum, Duration maximumAge) {
@@ -31,31 +34,58 @@ final class PendingSamples {
 
     Resolution resolve(ObservedArrival arrival) {
         arrived.put(arrival.target(), arrival.eventTime());
+        if (arrival.estimated()) return awaitCorrection(arrival.target());
+        estimatedOnly.remove(arrival.target());
         var samples = Objects.requireNonNullElse(pending.remove(arrival.target()), List.<Sample>of());
-        if (samples.isEmpty()) return Resolution.NONE;
         size -= samples.size();
-        if (arrival.estimated()) return new Resolution(List.of(), 0, samples.size());
         var resolved = samples.stream().filter(sample -> sample.precedes(arrival)).toList();
-        return new Resolution(resolved, samples.size() - resolved.size(), 0);
+        return new Resolution(resolved, samples.size() - resolved.size());
     }
 
-    int expire(Instant now) {
+    Expiry expire(Instant now) {
         var oldest = now.minus(maximumAge);
-        arrived.values().removeIf(time -> time.isBefore(oldest));
-        int before = size;
-        pending.values().forEach(samples -> samples.removeIf(sample -> sample.sampledAt().isBefore(oldest)));
+        int expired = 0;
+        int estimated = 0;
+        for (var entry : pending.entrySet()) {
+            int removed = removeOlder(entry.getValue(), oldest);
+            if (estimatedOnly.contains(entry.getKey())) estimated += removed;
+            else expired += removed;
+        }
         pending.values().removeIf(List::isEmpty);
+        forgetArrivalsBefore(oldest);
         size = pending.values().stream().mapToInt(List::size).sum();
-        return before - size;
+        return new Expiry(expired, estimated);
     }
 
     int size() { return size; }
 
+    private Resolution awaitCorrection(TargetKey target) {
+        estimatedOnly.add(target);
+        return Resolution.NONE;
+    }
+
+    private void forgetArrivalsBefore(Instant oldest) {
+        arrived.entrySet().removeIf(arrival -> canForget(arrival, oldest));
+        estimatedOnly.removeIf(target -> !arrived.containsKey(target));
+    }
+
+    private boolean canForget(Map.Entry<TargetKey, Instant> arrival, Instant oldest) {
+        return arrival.getValue().isBefore(oldest) && !pending.containsKey(arrival.getKey());
+    }
+
+    private static int removeOlder(List<Sample> samples, Instant oldest) {
+        int before = samples.size();
+        samples.removeIf(sample -> sample.sampledAt().isBefore(oldest));
+        return before - samples.size();
+    }
+
     private boolean isFull() { return size >= maximum; }
 
-    record Resolution(List<Sample> resolved, int late, int estimated) {
-        static final Resolution NONE = new Resolution(List.of(), 0, 0);
+    record Resolution(List<Sample> resolved, int late) {
+        static final Resolution NONE = new Resolution(List.of(), 0);
 
         Resolution { resolved = List.copyOf(resolved); }
     }
+
+    record Expiry(int expired, int estimated) {}
 }

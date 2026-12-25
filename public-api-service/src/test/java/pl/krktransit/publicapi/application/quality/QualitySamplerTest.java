@@ -94,17 +94,40 @@ class QualitySamplerTest {
     }
 
     @Test
-    void estimatedArrivalsAreCountedApartFromTheAccuracy() {
+    void anEstimatedArrivalKeepsTheSampleUntilTheMeasuredCorrection() {
+        trip(TRIP);
+        var sampler = sampler(60, 100);
+        sampler.cycle();
+        events.arrive(TRIP, 3, scheduled(3).plusSeconds(60), true);
+        sampler.cycle();
+        events.arrive(TRIP, 3, scheduled(3).plusSeconds(90), false);
+
+        sampler.cycle();
+        var snapshot = sampler.drain();
+
+        assertThat(snapshot.errors()).containsEntry(new ErrorKey(ForecastSource.ML, new SampleScope(MODEL, "139", 1)),
+                new ErrorSummary(1, -30, 30, 30));
+        assertThat(snapshot.counts().resolved()).isEqualTo(1);
+        assertThat(snapshot.counts().estimated()).isZero();
+    }
+
+    @Test
+    void samplesWhoseArrivalStayedEstimatedAreCountedAsEstimatedWhenTheyExpire() {
         trip(TRIP);
         var sampler = sampler(60, 100);
         sampler.cycle();
         events.arrive(TRIP, 3, scheduled(3).plusSeconds(90), true);
+        sampler.cycle();
+        clock.advance(Duration.ofMinutes(91));
+        vehicles.clear();
 
         sampler.cycle();
         var snapshot = sampler.drain();
 
         assertThat(snapshot.errors()).isEmpty();
         assertThat(snapshot.counts().estimated()).isEqualTo(1);
+        assertThat(snapshot.counts().expired()).isEqualTo(8);
+        assertThat(snapshot.counts().pending()).isZero();
     }
 
     @Test

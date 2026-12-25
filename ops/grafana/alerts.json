@@ -684,7 +684,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "sum(count_over_time({stream=\"container\", service=\"public-api\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"public-api\"} |= \"event=arrivals_health \" [5m]))",
                 "queryType": "instant"
               }
             },

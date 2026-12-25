@@ -24,10 +24,12 @@ final class QualityWindow {
         resolution.resolved().forEach(sample -> record(sample, arrival));
         resolved += resolution.resolved().size();
         lateEvent += resolution.late();
-        estimated += resolution.estimated();
     }
 
-    synchronized void expired(int samples) { expired += samples; }
+    synchronized void expired(PendingSamples.Expiry expiry) {
+        expired += expiry.expired();
+        estimated += expiry.estimated();
+    }
 
     synchronized void dropped() { dropped++; }
 
