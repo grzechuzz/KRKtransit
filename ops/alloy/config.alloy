@@ -161,6 +161,36 @@ loki.process "journal" {
 	}
 
 	stage.match {
+		selector = "{stream=\"container\"} |~ `^\\S+\\s+(\\S+\\s+)?(TRACE|DEBUG|INFO)\\s`"
+
+		stage.static_labels {
+			values = {
+				level = "info",
+			}
+		}
+	}
+
+	stage.match {
+		selector = "{stream=\"container\"} |~ `^(\\S+\\s+(\\S+\\s+)?(WARN|WARNING)\\s|WARNING: )`"
+
+		stage.static_labels {
+			values = {
+				level = "warn",
+			}
+		}
+	}
+
+	stage.match {
+		selector = "{stream=\"container\"} |~ `^\\S+\\s+(\\S+\\s+)?(ERROR|CRITICAL)\\s`"
+
+		stage.static_labels {
+			values = {
+				level = "error",
+			}
+		}
+	}
+
+	stage.match {
 		selector = "{stream=\"caddy\"} !~ \"\\\"logger\\\":\\\"http\\\\.log\\\\.access\" |~ \"\\\"level\\\":\\\"(debug|info)\\\"\""
 		action   = "drop"
 	}
