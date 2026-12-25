@@ -1,5 +1,6 @@
 package pl.krktransit.realtime.ingestion.bootstrap;
 
+import java.time.Clock;
 import java.util.concurrent.ScheduledFuture;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import pl.krktransit.realtime.ingestion.adapter.inbound.scheduling.EndpointPollers;
 import pl.krktransit.realtime.ingestion.adapter.outbound.redis.PublicationStatistics;
 import pl.krktransit.realtime.ingestion.adapter.outbound.redis.RedisObservationSink;
+import pl.krktransit.realtime.ingestion.application.collection.FeedHealthBoard;
 
 final class CollectionJobs implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(CollectionJobs.class);
@@ -18,17 +20,21 @@ final class CollectionJobs implements AutoCloseable {
     private final RedisObservationSink sink;
     private final EndpointPollers pollers;
     private final PublicationStatistics statistics;
+    private final FeedHealthBoard health;
+    private final Clock clock;
     private final ThreadPoolTaskScheduler scheduler;
     private final ConfigurableApplicationContext context;
     private ScheduledFuture<?> report;
 
     CollectionJobs(RealtimeProperties properties, RedisObservationSink sink, EndpointPollers pollers,
-                   PublicationStatistics statistics, ThreadPoolTaskScheduler scheduler,
-                   ConfigurableApplicationContext context) {
+                   PublicationStatistics statistics, FeedHealthBoard health, Clock clock,
+                   ThreadPoolTaskScheduler scheduler, ConfigurableApplicationContext context) {
         this.properties = properties;
         this.sink = sink;
         this.pollers = pollers;
         this.statistics = statistics;
+        this.health = health;
+        this.clock = clock;
         this.scheduler = scheduler;
         this.context = context;
     }
@@ -42,6 +48,20 @@ final class CollectionJobs implements AutoCloseable {
     }
 
     private void report() {
+        try {
+            reportPublication();
+            reportFeeds();
+        } catch (RuntimeException failure) {
+            LOG.warn("Realtime health report failed: {}", failure.getClass().getSimpleName());
+        }
+    }
+
+    private void reportFeeds() {
+        var now = clock.instant();
+        health.drain().forEach(feed -> LOG.info(FeedHealthLine.format(feed, now)));
+    }
+
+    private void reportPublication() {
         var snapshot = statistics.drain();
         if (snapshot.hasLoss()) {
             LOG.warn("Publication: {}, pending {} bytes", snapshot, sink.pendingBytes());
