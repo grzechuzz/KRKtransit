@@ -1,0 +1,1464 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    },
+    {
+      "name": "DS_LOKI",
+      "label": "Loki",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
+    }
+  ],
+  "title": "KRKtransit",
+  "uid": "krktransit-overview",
+  "tags": [
+    "krktransit"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "editable": true,
+  "panels": [
+    {
+      "type": "row",
+      "title": "API (RED per endpoint)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "API per endpoint, last 1 h",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
+          "legendFormat": "requests",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h])) / 3600",
+          "legendFormat": "rps",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.5, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [1h]) by (route)",
+          "legendFormat": "p50",
+          "queryType": "instant"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [1h]) by (route)",
+          "legendFormat": "p95",
+          "queryType": "instant"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [1h]) by (route)",
+          "legendFormat": "p99",
+          "queryType": "instant"
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [1h]) by (route)",
+          "legendFormat": "max",
+          "queryType": "instant"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 400 | status < 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
+          "legendFormat": "4xx",
+          "queryType": "instant"
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "100 * sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 500 [1h])) / sum by (route) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [1h]))",
+          "legendFormat": "5xx",
+          "queryType": "instant"
+        }
+      ],
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(p50|p95|p99|max)$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.3
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(4xx %|5xx %)$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx %"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.1
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "reqps"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {},
+      "description": "Rate, errors and duration per endpoint template, computed from Caddy access logs. Response times are green below 0.3 s, orange below 1 s and red above.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "route": "endpoint",
+              "Value #A": "requests",
+              "Value #B": "requests/s",
+              "Value #C": "p50",
+              "Value #D": "p95",
+              "Value #E": "p99",
+              "Value #F": "max",
+              "Value #G": "4xx %",
+              "Value #H": "5xx %"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Line statistics per line, last 1 h",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "topk(20, sum by (line) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" [1h])))",
+          "legendFormat": "requests",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" | unwrap duration | __error__=\"\" [1h]) by (line)",
+          "legendFormat": "p95",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | line!=\"-\" | unwrap duration | __error__=\"\" [1h]) by (line)",
+          "legendFormat": "p99",
+          "queryType": "instant"
+        }
+      ],
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "p95|p99"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          }
+        ]
+      },
+      "options": {},
+      "description": "Line statistics endpoints (/v1/lines/{line_number}/stats/...) grouped by line number, the 20 most requested lines. Percentiles need several requests per line to mean anything.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "requests",
+              "Value #B": "p95",
+              "Value #C": "p99"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "API p95 response time",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [5m]) by (route)",
+          "legendFormat": "{{route}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "API p99 response time",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.99, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | unwrap duration | __error__=\"\" [5m]) by (route)",
+          "legendFormat": "{{route}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "API requests per second",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (route) (rate({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
+          "legendFormat": "{{route}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^/v1/(?:lines/\\{line_number\\}/stats/|trips/\\{trip_id\\}/|vehicles/)?([^/{]+).*$",
+            "renamePattern": "$1"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "API error rate",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 400 | status < 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
+          "legendFormat": "4xx",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "100 * sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 500 [5m])) / sum(count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" [5m]))",
+          "legendFormat": "5xx",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Gateway errors and timeouts (502, 503, 504)",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (status) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 502 | status <= 504 [5m]))",
+          "legendFormat": "{{status}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "API responses by status class",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (class) (count_over_time({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | label_format class=`{{ substr 0 1 .status }}xx` [5m]))",
+          "legendFormat": "{{class}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 26
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "logs",
+      "title": "Slowest API requests (over 0.5 s)",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | duration > 0.5",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 34
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "API server errors (5xx)",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"api.krktransit.pl\" | label_format line=`{{ if hasPrefix \"/v1/lines/\" .path }}{{ regexReplaceAll \"^/v1/lines/([^/]+)/.*$\" .path \"${1}\" }}{{ else }}-{{ end }}` | label_format route=`{{ $p := regexReplaceAll \"^/v1/trips/[^/]+/(stops|upcoming-stops)$\" .path \"/v1/trips/{trip_id}/${1}\" }}{{ $p = regexReplaceAll \"^/v1/shapes/[^/]+$\" $p \"/v1/shapes/{shape_id}\" }}{{ $p = regexReplaceAll \"^/v1/lines/[^/]+/stats/(delay-map|max-delay|punctuality|route-delay|trend)$\" $p \"/v1/lines/{line_number}/stats/${1}\" }}{{ if or (eq $p \"/v1/vehicles/positions\") (eq $p \"/v1/trips/{trip_id}/upcoming-stops\") (eq $p \"/v1/trips/{trip_id}/stops\") (eq $p \"/v1/shapes/{shape_id}\") (eq $p \"/v1/lines/{line_number}/stats/delay-map\") (eq $p \"/v1/lines/{line_number}/stats/max-delay\") (eq $p \"/v1/lines/{line_number}/stats/punctuality\") (eq $p \"/v1/lines/{line_number}/stats/route-delay\") (eq $p \"/v1/lines/{line_number}/stats/trend\") }}{{ $p }}{{ else }}other{{ end }}` | route=~\"${route:regex}\" | line=~\"${line}\" | status >= 500",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 34
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "row",
+      "title": "Website",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 42
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Website p95 response time by route",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "quantile_over_time(0.95, {stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/stats/line/[^/]+$\" .path \"/stats/line/{line_number}\" }}{{ if hasPrefix \"/assets/\" $p }}/assets/*{{ else if or (eq $p \"/\") (eq $p \"/stats\") (eq $p \"/stats/line/{line_number}\") }}{{ $p }}{{ else }}other{{ end }}` | unwrap duration | __error__=\"\" [5m]) by (route)",
+          "legendFormat": "{{route}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Website requests per second",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(rate({stream=\"caddy\"} |= \"\\\"method\\\"\" | json | host=\"krktransit.pl\" | label_format route=`{{ $p := regexReplaceAll \"^/stats/line/[^/]+$\" .path \"/stats/line/{line_number}\" }}{{ if hasPrefix \"/assets/\" $p }}/assets/*{{ else if or (eq $p \"/\") (eq $p \"/stats\") (eq $p \"/stats/line/{line_number}\") }}{{ $p }}{{ else }}other{{ end }}` [5m]))",
+          "legendFormat": "requests",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "row",
+      "title": "Host",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 51
+      },
+      "panels": []
+    },
+    {
+      "type": "bargauge",
+      "title": "Disk used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - node_filesystem_avail_bytes{mountpoint=~\"/|/boot|/mnt/legacy-postgres\"} / node_filesystem_size_bytes{mountpoint=~\"/|/boot|/mnt/legacy-postgres\"})",
+          "legendFormat": "{{mountpoint}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 52
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk free",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_filesystem_avail_bytes{mountpoint=~\"/|/boot|/mnt/legacy-postgres\"}",
+          "legendFormat": "{{mountpoint}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 52
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Memory and CPU used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)",
+          "legendFormat": "memory",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "100 * (1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval])))",
+          "legendFormat": "cpu",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 52
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 100
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Load average",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_load1",
+          "legendFormat": "1 min",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "node_load5",
+          "legendFormat": "5 min",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "count(node_cpu_seconds_total{mode=\"idle\"})",
+          "legendFormat": "CPUs",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Network traffic",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(node_network_receive_bytes_total[$__rate_interval]))",
+          "legendFormat": "received",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(node_network_transmit_bytes_total[$__rate_interval]))",
+          "legendFormat": "sent",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Disk writes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "rate(node_disk_written_bytes_total{device=~\"sd[a-z]\"}[$__rate_interval])",
+          "legendFormat": "{{device}}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "row",
+      "title": "Telemetry pipeline",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 66
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Samples and log entries sent",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(prometheus_remote_storage_samples_total[$__rate_interval]))",
+          "legendFormat": "metric samples",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(loki_write_sent_entries_total[$__rate_interval]))",
+          "legendFormat": "log entries",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 67
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Failed or dropped",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(prometheus_remote_storage_samples_failed_total[$__rate_interval]))",
+          "legendFormat": "metric samples failed",
+          "instant": false,
+          "range": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "sum(rate(loki_write_dropped_entries_total[$__rate_interval]))",
+          "legendFormat": "log entries dropped",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 67
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "timeseries",
+      "title": "Alloy memory",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "expr": "alloy_resources_process_resident_memory_bytes",
+          "legendFormat": "resident memory",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 67
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "type": "row",
+      "title": "Logs",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 74
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "title": "Container errors",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"container\"} |~ \"(?i)(error|exception|fatal)\"",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Caddy warnings and errors",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"caddy\"} != \"\\\"method\\\"\"",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 75
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Deployments",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"deploy\"}",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 83
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Backups",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=~\"krktransit-backup.*\"}",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 83
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Kernel OOM",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "{stream=\"kernel\"}",
+          "legendFormat": "",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 83
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "line",
+        "label": "Line",
+        "type": "textbox",
+        "query": ".+",
+        "current": {
+          "text": ".+",
+          "value": ".+"
+        },
+        "description": "Regular expression for the line number of line statistics requests, for example 304 or 304|139. Other endpoints have no line and match only .+"
+      },
+      {
+        "name": "route",
+        "label": "Endpoint",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "query": "/v1/vehicles/positions,/v1/trips/{trip_id}/upcoming-stops,/v1/trips/{trip_id}/stops,/v1/shapes/{shape_id},/v1/lines/{line_number}/stats/delay-map,/v1/lines/{line_number}/stats/max-delay,/v1/lines/{line_number}/stats/punctuality,/v1/lines/{line_number}/stats/route-delay,/v1/lines/{line_number}/stats/trend,other",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "/v1/vehicles/positions",
+            "value": "/v1/vehicles/positions"
+          },
+          {
+            "selected": false,
+            "text": "/v1/trips/{trip_id}/upcoming-stops",
+            "value": "/v1/trips/{trip_id}/upcoming-stops"
+          },
+          {
+            "selected": false,
+            "text": "/v1/trips/{trip_id}/stops",
+            "value": "/v1/trips/{trip_id}/stops"
+          },
+          {
+            "selected": false,
+            "text": "/v1/shapes/{shape_id}",
+            "value": "/v1/shapes/{shape_id}"
+          },
+          {
+            "selected": false,
+            "text": "/v1/lines/{line_number}/stats/delay-map",
+            "value": "/v1/lines/{line_number}/stats/delay-map"
+          },
+          {
+            "selected": false,
+            "text": "/v1/lines/{line_number}/stats/max-delay",
+            "value": "/v1/lines/{line_number}/stats/max-delay"
+          },
+          {
+            "selected": false,
+            "text": "/v1/lines/{line_number}/stats/punctuality",
+            "value": "/v1/lines/{line_number}/stats/punctuality"
+          },
+          {
+            "selected": false,
+            "text": "/v1/lines/{line_number}/stats/route-delay",
+            "value": "/v1/lines/{line_number}/stats/route-delay"
+          },
+          {
+            "selected": false,
+            "text": "/v1/lines/{line_number}/stats/trend",
+            "value": "/v1/lines/{line_number}/stats/trend"
+          },
+          {
+            "selected": false,
+            "text": "other",
+            "value": "other"
+          }
+        ]
+      }
+    ]
+  }
+}
