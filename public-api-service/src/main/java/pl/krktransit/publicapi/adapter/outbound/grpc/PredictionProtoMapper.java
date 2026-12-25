@@ -21,7 +21,8 @@ final class PredictionProtoMapper {
 
     PredictedDelays delays(PredictArrivalsResponse response) {
         return new PredictedDelays(response.getPredictionsList().stream().filter(PredictedArrival::hasPredictedDelaySeconds)
-                .collect(toUnmodifiableMap(PredictedArrival::getStopSequence, PredictedArrival::getPredictedDelaySeconds)));
+                .collect(toUnmodifiableMap(PredictedArrival::getStopSequence, PredictedArrival::getPredictedDelaySeconds)),
+                response.hasModelVersion() ? response.getModelVersion() : null);
     }
 
     private pl.krktransit.prediction.contracts.v1.TripStop stop(TripStop stop) {
