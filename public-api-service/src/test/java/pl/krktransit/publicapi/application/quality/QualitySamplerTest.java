@@ -213,9 +213,36 @@ class QualitySamplerTest {
         assertThat(sampler.drain().counts().sampled()).isZero();
     }
 
+    @Test
+    void aTimeBudgetAdvancesTheRotationOnlyByTheTripsItSampled() {
+        trip(TRIP);
+        trip(OTHER);
+        predictionTime = Duration.ofSeconds(50);
+        var sampler = sampler(60, 100);
+
+        sampler.cycle();
+        sampler.cycle();
+
+        assertThat(predicted).containsExactly(OTHER, TRIP);
+    }
+
+    @Test
+    void theLineOrderRotatesSoATimeBudgetDoesNotAlwaysMissTheSameLine() {
+        var sampler = sampler(Set.of("139", "163"), 60, 100);
+
+        sampler.cycle();
+        sampler.cycle();
+
+        assertThat(events.lines).containsExactly("139", "163", "163", "139");
+    }
+
     private QualitySampler sampler(int tripsPerCycle, int maximumPending) {
+        return sampler(Set.of("139"), tripsPerCycle, maximumPending);
+    }
+
+    private QualitySampler sampler(Set<String> lines, int tripsPerCycle, int maximumPending) {
         var positions = new PositionSnapshot(() -> List.copyOf(vehicles), Duration.ofMillis(1), clock);
-        var settings = new QualitySettings("krakow", Set.of("139"), tripsPerCycle, maximumPending, Duration.ofMinutes(90),
+        var settings = new QualitySettings("krakow", lines, tripsPerCycle, maximumPending, Duration.ofMinutes(90),
                 Duration.ofMinutes(2), Duration.ofSeconds(45));
         return new QualitySampler(new LiveVehicles(positions, schedule), positions, new ScheduleLookups(schedule),
                 request -> {
@@ -246,6 +273,7 @@ class QualitySamplerTest {
 
     private static final class Events implements ArrivalEventSource {
         private final List<ObservedArrival> waiting = new ArrayList<>();
+        private final List<String> lines = new ArrayList<>();
         private boolean unavailable;
 
         void arrive(String tripId, int sequence, Instant at, boolean estimated) { arrive(tripId, DATE, sequence, at, estimated); }
@@ -256,6 +284,7 @@ class QualitySamplerTest {
 
         @Override
         public ArrivalPage page(String cityId, String lineNumber, EventCursor after) {
+            lines.add(lineNumber);
             if (unavailable) throw new ArrivalEventsUnavailable("down", null);
             var page = new ArrivalPage(List.copyOf(waiting), after, false);
             waiting.clear();

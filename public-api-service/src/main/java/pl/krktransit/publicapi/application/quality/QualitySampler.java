@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import pl.krktransit.publicapi.application.ApiFailure;
 import pl.krktransit.publicapi.application.schedule.ScheduleLookups;
 import pl.krktransit.publicapi.application.schedule.TripStop;
@@ -44,7 +44,9 @@ public final class QualitySampler {
     private final PendingSamples pending;
     private final QualityWindow window = new QualityWindow();
     private String model = UNKNOWN_MODEL;
-    private int rotation;
+    private final List<String> lines;
+    private int tripRotation;
+    private int lineRotation;
     private final Set<String> unavailableLines = new HashSet<>();
 
     public QualitySampler(LiveVehicles vehicles, PositionSnapshot positions, ScheduleLookups schedule,
@@ -58,6 +60,7 @@ public final class QualitySampler {
         this.arrivals = arrivals;
         this.settings = settings;
         this.clock = clock;
+        this.lines = settings.lines().stream().sorted().toList();
         this.pending = new PendingSamples(settings.maximumPending(), settings.maximumAge());
         var start = EventCursor.from(clock.instant().minus(settings.lookback()));
         settings.lines().forEach(line -> cursors.put(line, start));
@@ -65,7 +68,9 @@ public final class QualitySampler {
 
     public void cycle() {
         var deadline = clock.instant().plus(settings.maximumCycle());
-        settings.lines().forEach(line -> readArrivals(line, deadline));
+        var order = rotated(lines, lineRotation);
+        lineRotation = advanced(lineRotation, 1, lines.size());
+        order.forEach(line -> readArrivals(line, deadline));
         window.expired(pending.expire(clock.instant()));
         sampleTrips(deadline);
     }
@@ -74,20 +79,23 @@ public final class QualitySampler {
 
     private void readArrivals(String line, Instant deadline) {
         try {
-            readPages(line, deadline);
-            arrivalsRecovered(line);
+            boolean queried = readPages(line, deadline) > 0;
+            if (queried) arrivalsRecovered(line);
         } catch (ArrivalEventsUnavailable failure) {
             arrivalsFailed(line, failure);
         }
     }
 
-    private void readPages(String line, Instant deadline) {
-        for (int page = 0; canReadPage(page, deadline); page++) {
+    private int readPages(String line, Instant deadline) {
+        int page = 0;
+        while (canReadPage(page, deadline)) {
             var read = arrivals.page(settings.cityId(), line, cursors.get(line));
+            page++;
             read.arrivals().forEach(arrival -> window.resolved(pending.resolve(arrival), arrival));
             cursors.put(line, read.next());
-            if (!read.hasMore()) return;
+            if (!read.hasMore()) break;
         }
+        return page;
     }
 
     private void arrivalsRecovered(String line) {
@@ -106,13 +114,19 @@ public final class QualitySampler {
     private void sampleTrips(Instant deadline) {
         var trips = modelTrips();
         int budget = Math.min(settings.maximumTripsPerCycle(), trips.size());
+        int sampled = sampleUntil(rotated(trips, tripRotation).subList(0, budget), deadline);
+        tripRotation = advanced(tripRotation, sampled, trips.size());
+        window.skipped(trips.size() - sampled);
+    }
+
+    private int sampleUntil(List<String> trips, Instant deadline) {
         int sampled = 0;
-        for (var tripId : rotatedSelection(trips, budget)) {
+        for (var tripId : trips) {
             if (isPast(deadline)) break;
             sampleTrip(tripId);
             sampled++;
         }
-        window.skipped(trips.size() - sampled);
+        return sampled;
     }
 
     private boolean canReadPage(int page, Instant deadline) { return page < MAXIMUM_PAGES_PER_LINE && !isPast(deadline); }
@@ -124,12 +138,13 @@ public final class QualitySampler {
                 .map(LiveVehicle::tripId).distinct().sorted().toList();
     }
 
-    private List<String> rotatedSelection(List<String> trips, int budget) {
-        if (trips.isEmpty()) return List.of();
-        int start = rotation % trips.size();
-        rotation = start + budget;
-        return IntStream.range(0, budget).mapToObj(offset -> trips.get((start + offset) % trips.size())).toList();
+    private static <T> List<T> rotated(List<T> values, int offset) {
+        if (values.isEmpty()) return List.of();
+        int start = offset % values.size();
+        return Stream.concat(values.subList(start, values.size()).stream(), values.subList(0, start).stream()).toList();
     }
+
+    private static int advanced(int rotation, int steps, int size) { return size == 0 ? 0 : (rotation + steps) % size; }
 
     private void sampleTrip(String tripId) {
         var vehicle = positions.newestOnTrip(tripId);
