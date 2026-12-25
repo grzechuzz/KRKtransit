@@ -147,6 +147,20 @@ loki.process "journal" {
 	}
 
 	stage.match {
+		selector = "{stream=~\"krktransit-backup.*\"} |= \" command begin \""
+		action   = "drop"
+	}
+
+	stage.match {
+		selector = "{stream=\"container\"} |~ \"Invalid character found in (the request target|method name)\""
+
+		stage.replace {
+			expression = "Invalid character found in (?:the request target|method name) (\\[.*)"
+			replace    = "[redacted]"
+		}
+	}
+
+	stage.match {
 		selector = "{stream=\"caddy\"} !~ \"\\\"logger\\\":\\\"http\\\\.log\\\\.access\" |~ \"\\\"level\\\":\\\"(debug|info)\\\"\""
 		action   = "drop"
 	}
@@ -169,6 +183,12 @@ loki.process "journal" {
 				level   = "level",
 				logger  = "logger",
 				message = "msg",
+			}
+		}
+
+		stage.labels {
+			values = {
+				level = "",
 			}
 		}
 
