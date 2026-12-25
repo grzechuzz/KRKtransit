@@ -744,7 +744,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"loop_age_s=\" | logfmt | unwrap loop_age_s | __error__=\"\" [3m]))",
+                "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"loop_age_s=\" | logfmt feed, loop_age_s | unwrap loop_age_s | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
@@ -804,7 +804,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap last_admit_age_s | __error__=\"\" [3m]))",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, last_admit_age_s | unwrap last_admit_age_s | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
@@ -867,7 +867,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap newest_entity_age_s | __error__=\"\" [3m]))",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, newest_entity_age_s | unwrap newest_entity_age_s | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
@@ -930,7 +930,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap stale_ratio | __error__=\"\" [3m]))",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, stale_ratio | unwrap stale_ratio | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
@@ -993,7 +993,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap consecutive_failures | __error__=\"\" [3m]))",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, consecutive_failures | unwrap consecutive_failures | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
@@ -1090,7 +1090,7 @@
               }
             }
           ],
-          "noDataState": "OK",
+          "noDataState": "Alerting",
           "execErrState": "Error",
           "for": "0s",
           "annotations": {
@@ -1176,7 +1176,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "min by (pool) (min_over_time({stream=\"container\"} |= \"event=pool_health \" | logfmt | pool=\"statistics\" | unwrap pending | __error__=\"\" [10m]))",
+                "expr": "min by (pool) (min_over_time({stream=\"container\"} |= \"event=pool_health \" | logfmt pool, pending | pool=\"statistics\" | unwrap pending | __error__=\"\" [10m]))",
                 "queryType": "instant"
               }
             },
@@ -1236,7 +1236,7 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "min by (service) (min_over_time({stream=\"container\"} |= \"event=statistics_health \" | logfmt | unwrap rejected_1m | __error__=\"\" [10m]))",
+                "expr": "min by (service) (min_over_time({stream=\"container\"} |= \"event=statistics_health \" | logfmt rejected_1m | unwrap rejected_1m | __error__=\"\" [10m]))",
                 "queryType": "instant"
               }
             },
@@ -1285,7 +1285,7 @@
         {
           "uid": "krktransit-stream-not-consumed",
           "title": "Observation stream not consumed",
-          "condition": "C",
+          "condition": "E",
           "data": [
             {
               "refId": "A",
@@ -1296,18 +1296,21 @@
               "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "A",
-                "expr": "max by (service, source) (last_over_time({stream=\"container\"} |= \"event=stream_health \" | logfmt | unwrap last_consumed_age_s | __error__=\"\" [3m]))",
+                "expr": "max by (service, source) (last_over_time({stream=\"container\"} |= \"event=stream_health \" | logfmt source, last_consumed_age_s | unwrap last_consumed_age_s | __error__=\"\" [3m]))",
                 "queryType": "instant"
               }
             },
             {
               "refId": "B",
-              "datasourceUid": "__expr__",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
               "model": {
                 "refId": "B",
-                "type": "reduce",
-                "expression": "A",
-                "reducer": "last"
+                "expr": "min by (source) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, last_admit_age_s | label_format source=`{{ regexReplaceAll \"/[^/]+$\" .feed \"\" }}` | unwrap last_admit_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
               }
             },
             {
@@ -1315,18 +1318,28 @@
               "datasourceUid": "__expr__",
               "model": {
                 "refId": "C",
-                "type": "threshold",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "D",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "D",
+                "type": "reduce",
                 "expression": "B",
-                "conditions": [
-                  {
-                    "evaluator": {
-                      "type": "gt",
-                      "params": [
-                        300
-                      ]
-                    }
-                  }
-                ]
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "E",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "E",
+                "type": "math",
+                "expression": "$C > 300 && $D < 300"
               }
             }
           ],
@@ -1334,15 +1347,12 @@
           "execErrState": "Error",
           "for": "5m",
           "annotations": {
-            "summary": "{{ $labels.service }} has not consumed {{ $labels.source }} for over 5 minutes"
+            "summary": "{{ $labels.service }} has not consumed {{ $labels.source }} for over 5 minutes while its feed delivers new content"
           },
           "labels": {},
           "isPaused": false,
           "notification_settings": {
-            "receiver": "discord",
-            "mute_time_intervals": [
-              "krktransit-night"
-            ]
+            "receiver": "discord"
           }
         }
       ]

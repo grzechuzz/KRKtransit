@@ -48,7 +48,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap newest_entity_age_s | __error__=\"\" [2m]))",
+          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, newest_entity_age_s | unwrap newest_entity_age_s | __error__=\"\" [2m]))",
           "legendFormat": "{{feed}}",
           "queryType": "range"
         }
@@ -82,7 +82,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap last_admit_age_s | __error__=\"\" [2m]))",
+          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, last_admit_age_s | unwrap last_admit_age_s | __error__=\"\" [2m]))",
           "legendFormat": "{{feed}}",
           "queryType": "range"
         }
@@ -116,7 +116,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap stale_ratio | __error__=\"\" [2m]))",
+          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, stale_ratio | unwrap stale_ratio | __error__=\"\" [2m]))",
           "legendFormat": "{{feed}}",
           "queryType": "range"
         }
@@ -150,7 +150,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap consecutive_failures | __error__=\"\" [2m]))",
+          "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, consecutive_failures | unwrap consecutive_failures | __error__=\"\" [2m]))",
           "legendFormat": "{{feed}}",
           "queryType": "range"
         }
@@ -181,7 +181,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum by (feed) (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap observations_1m | __error__=\"\" [1m]))",
+          "expr": "sum by (feed) (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt feed, observations_1m | unwrap observations_1m | __error__=\"\" [1m]))",
           "legendFormat": "{{feed}}",
           "queryType": "range"
         }
@@ -212,7 +212,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap admitted_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt admitted_1m | unwrap admitted_1m | __error__=\"\" [1m]))",
           "legendFormat": "admitted",
           "queryType": "range"
         },
@@ -222,7 +222,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap unchanged_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt unchanged_1m | unwrap unchanged_1m | __error__=\"\" [1m]))",
           "legendFormat": "unchanged",
           "queryType": "range"
         },
@@ -232,7 +232,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap overflow_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt overflow_1m | unwrap overflow_1m | __error__=\"\" [1m]))",
           "legendFormat": "overflow",
           "queryType": "range"
         },
@@ -242,7 +242,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap fetch_failed_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt fetch_failed_1m | unwrap fetch_failed_1m | __error__=\"\" [1m]))",
           "legendFormat": "fetch_failed",
           "queryType": "range"
         },
@@ -252,7 +252,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap decode_failed_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt decode_failed_1m | unwrap decode_failed_1m | __error__=\"\" [1m]))",
           "legendFormat": "decode_failed",
           "queryType": "range"
         }
@@ -283,7 +283,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap rejected_missing_vehicle_identity_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt rejected_missing_vehicle_identity_1m | unwrap rejected_missing_vehicle_identity_1m | __error__=\"\" [1m]))",
           "legendFormat": "missing_vehicle_identity",
           "queryType": "range"
         },
@@ -293,7 +293,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap rejected_missing_timestamp_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt rejected_missing_timestamp_1m | unwrap rejected_missing_timestamp_1m | __error__=\"\" [1m]))",
           "legendFormat": "missing_timestamp",
           "queryType": "range"
         },
@@ -303,7 +303,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap rejected_missing_trip_id_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt rejected_missing_trip_id_1m | unwrap rejected_missing_trip_id_1m | __error__=\"\" [1m]))",
           "legendFormat": "missing_trip_id",
           "queryType": "range"
         },
@@ -313,7 +313,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap rejected_no_usable_stop_updates_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt rejected_no_usable_stop_updates_1m | unwrap rejected_no_usable_stop_updates_1m | __error__=\"\" [1m]))",
           "legendFormat": "no_usable_stop_updates",
           "queryType": "range"
         }
@@ -356,7 +356,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap ml_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt ml_1m | unwrap ml_1m | __error__=\"\" [1m]))",
           "legendFormat": "ml",
           "queryType": "range"
         },
@@ -366,7 +366,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap ml_missing_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt ml_missing_1m | unwrap ml_missing_1m | __error__=\"\" [1m]))",
           "legendFormat": "ml_missing",
           "queryType": "range"
         },
@@ -376,7 +376,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap operator_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt operator_1m | unwrap operator_1m | __error__=\"\" [1m]))",
           "legendFormat": "operator",
           "queryType": "range"
         },
@@ -386,7 +386,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap operator_missing_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt operator_missing_1m | unwrap operator_missing_1m | __error__=\"\" [1m]))",
           "legendFormat": "operator_missing",
           "queryType": "range"
         }
@@ -418,7 +418,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "(sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap ml_1m | __error__=\"\" [1m]))) / ((sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap ml_1m | __error__=\"\" [1m]))) + (sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt | unwrap ml_missing_1m | __error__=\"\" [1m]))))",
+          "expr": "(sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt ml_1m | unwrap ml_1m | __error__=\"\" [1m]))) / ((sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt ml_1m | unwrap ml_1m | __error__=\"\" [1m]))) + (sum (sum_over_time({stream=\"container\"} |= \"event=arrivals_health \" | logfmt ml_missing_1m | unwrap ml_missing_1m | __error__=\"\" [1m]))))",
           "legendFormat": "ML",
           "queryType": "range"
         }
@@ -451,7 +451,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap computed_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt computed_1m | unwrap computed_1m | __error__=\"\" [1m]))",
           "legendFormat": "computed",
           "queryType": "range"
         },
@@ -461,7 +461,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap cache_hits_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt cache_hits_1m | unwrap cache_hits_1m | __error__=\"\" [1m]))",
           "legendFormat": "cache hits",
           "queryType": "range"
         }
@@ -492,7 +492,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap empty_out_of_scope_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt empty_out_of_scope_1m | unwrap empty_out_of_scope_1m | __error__=\"\" [1m]))",
           "legendFormat": "out_of_scope",
           "queryType": "range"
         },
@@ -502,7 +502,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap empty_no_anchor_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt empty_no_anchor_1m | unwrap empty_no_anchor_1m | __error__=\"\" [1m]))",
           "legendFormat": "no_anchor",
           "queryType": "range"
         },
@@ -512,7 +512,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap empty_unknown_direction_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt empty_unknown_direction_1m | unwrap empty_unknown_direction_1m | __error__=\"\" [1m]))",
           "legendFormat": "unknown_direction",
           "queryType": "range"
         },
@@ -522,7 +522,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap empty_unsupported_horizon_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt empty_unsupported_horizon_1m | unwrap empty_unsupported_horizon_1m | __error__=\"\" [1m]))",
           "legendFormat": "unsupported_horizon",
           "queryType": "range"
         },
@@ -532,7 +532,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap empty_failed_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt empty_failed_1m | unwrap empty_failed_1m | __error__=\"\" [1m]))",
           "legendFormat": "failed",
           "queryType": "range"
         }
@@ -563,7 +563,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt | unwrap mean_computation_ms | __error__=\"\" [2m]))",
+          "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"event=prediction_health \" | logfmt mean_computation_ms | unwrap mean_computation_ms | __error__=\"\" [2m]))",
           "legendFormat": "mean",
           "queryType": "range"
         }
@@ -608,7 +608,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=stop_events_health \" | logfmt | unwrap stored_1m | __error__=\"\" [1m]))",
+          "expr": "sum (sum_over_time({stream=\"container\"} |= \"event=stop_events_health \" | logfmt stored_1m | unwrap stored_1m | __error__=\"\" [1m]))",
           "legendFormat": "stored",
           "queryType": "range"
         }
@@ -639,7 +639,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"event=stop_events_health \" | logfmt | unwrap last_stored_age_s | __error__=\"\" [2m]))",
+          "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"event=stop_events_health \" | logfmt last_stored_age_s | unwrap last_stored_age_s | __error__=\"\" [2m]))",
           "legendFormat": "age",
           "queryType": "range"
         }
@@ -672,7 +672,7 @@
             "type": "loki",
             "uid": "${DS_LOKI}"
           },
-          "expr": "max by (source) (last_over_time({stream=\"container\"} |= \"event=live_vehicles_health \" | logfmt | unwrap active_vehicles | __error__=\"\" [2m]))",
+          "expr": "max by (source) (last_over_time({stream=\"container\"} |= \"event=live_vehicles_health \" | logfmt source, active_vehicles | unwrap active_vehicles | __error__=\"\" [2m]))",
           "legendFormat": "{{source}}",
           "queryType": "range"
         }
