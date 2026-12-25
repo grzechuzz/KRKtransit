@@ -93,7 +93,9 @@ class StopEventsConfiguration {
     }
 
     @Bean
-    DetectionHealth detectionHealth(Clock clock) { return new DetectionHealth(clock.instant()); }
+    DetectionHealth detectionHealth(StopEventsProperties properties, Clock clock) {
+        return new DetectionHealth(properties.sourceIds(), clock.instant());
+    }
 
     @Bean(destroyMethod = "close")
     HealthReports healthReports(DetectionHealth detection, StatisticsQueries statistics,

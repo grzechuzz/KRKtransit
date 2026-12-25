@@ -2,6 +2,7 @@ package pl.krktransit.stopevents.application.processing;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import pl.krktransit.stopevents.domain.source.SourceId;
@@ -12,7 +13,8 @@ public final class DetectionHealth {
     private volatile Instant lastCycle;
     private volatile Instant lastStored;
 
-    public DetectionHealth(Instant startedAt) {
+    public DetectionHealth(Set<SourceId> sources, Instant startedAt) {
+        sources.forEach(source -> lastConsumed.put(source, startedAt));
         lastCycle = startedAt;
         lastStored = startedAt;
     }

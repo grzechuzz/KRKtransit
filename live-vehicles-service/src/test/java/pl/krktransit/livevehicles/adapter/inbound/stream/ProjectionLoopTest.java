@@ -33,7 +33,7 @@ class ProjectionLoopTest {
         var positions = new InMemoryVehiclePositions(Duration.ofMinutes(10), 10);
         var forecasts = new InMemoryTripForecasts(Duration.ofMinutes(5), 10);
         var failure = new AtomicReference<Throwable>();
-        var health = new ProjectionHealth(now.minusSeconds(60));
+        var health = new ProjectionHealth(Set.of(source), now.minusSeconds(60));
         try (var loop = new ProjectionLoop(input, positions, forecasts, Set.of(source), Duration.ofMinutes(10),
                 Duration.ofMillis(1), Duration.ofSeconds(2), Clock.fixed(now, java.time.ZoneOffset.UTC), health)) {
             var first = new VehiclePosition(source, source.scope("trip"), null, "A", 50, 20, null,

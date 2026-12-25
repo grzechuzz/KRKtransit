@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import pl.krktransit.stopevents.application.processing.DetectionHealth;
 import pl.krktransit.stopevents.application.processing.DetectionSnapshot;
@@ -29,8 +30,8 @@ class HealthReportTest {
 
     @Test
     void detectionHealthCountsStoredEventsPerDrainAndKeepsLastTimes() {
-        var health = new DetectionHealth(NOW.minusSeconds(60));
         var source = new SourceId("krakow", "mpk-bus");
+        var health = new DetectionHealth(Set.of(source), NOW.minusSeconds(60));
         health.stored(5, NOW.minusSeconds(3));
         health.stored(0, NOW);
         health.consumed(source, NOW.minusSeconds(2));
@@ -44,5 +45,13 @@ class HealthReportTest {
         assertThat(first.lastConsumed()).containsEntry(source, NOW.minusSeconds(2));
         assertThat(second.stored()).isZero();
         assertThat(second.lastCycle()).isEqualTo(NOW);
+    }
+
+    @Test
+    void sourcesNeverConsumedAreReportedFromTheStart() {
+        var unread = new SourceId("krakow", "mpk-tram");
+        var health = new DetectionHealth(Set.of(unread), NOW.minusSeconds(600));
+
+        assertThat(health.drain().lastConsumed()).containsExactly(Map.entry(unread, NOW.minusSeconds(600)));
     }
 }

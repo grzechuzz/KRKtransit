@@ -2,6 +2,7 @@ package pl.krktransit.livevehicles.application;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import pl.krktransit.livevehicles.domain.SourceId;
 
@@ -9,7 +10,10 @@ public final class ProjectionHealth {
     private final Map<SourceId, Instant> lastConsumed = new ConcurrentHashMap<>();
     private volatile Instant lastCycle;
 
-    public ProjectionHealth(Instant startedAt) { lastCycle = startedAt; }
+    public ProjectionHealth(Set<SourceId> sources, Instant startedAt) {
+        sources.forEach(source -> lastConsumed.put(source, startedAt));
+        lastCycle = startedAt;
+    }
 
     public void cycled(Instant at) { lastCycle = at; }
 

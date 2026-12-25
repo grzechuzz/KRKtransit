@@ -79,7 +79,9 @@ class LiveVehiclesConfiguration {
     }
 
     @Bean
-    ProjectionHealth projectionHealth(Clock clock) { return new ProjectionHealth(clock.instant()); }
+    ProjectionHealth projectionHealth(LiveVehiclesProperties properties, Clock clock) {
+        return new ProjectionHealth(properties.sourceIds(), clock.instant());
+    }
 
     @Bean(destroyMethod = "close")
     HealthReports healthReports(ProjectionHealth health, VehiclePositions positions, Clock clock) {
