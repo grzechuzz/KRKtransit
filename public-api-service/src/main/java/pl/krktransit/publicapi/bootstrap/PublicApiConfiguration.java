@@ -2,6 +2,7 @@ package pl.krktransit.publicapi.bootstrap;
 
 import io.grpc.ManagedChannel;
 import java.time.Clock;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.grpc.client.GrpcChannelFactory;
@@ -12,6 +13,7 @@ import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcScheduleSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcStatisticsSource;
 import pl.krktransit.publicapi.adapter.outbound.grpc.GrpcVehiclePositionsSource;
 import pl.krktransit.publicapi.application.delaymap.LineDelayMap;
+import pl.krktransit.publicapi.application.upcoming.ArrivalTally;
 import pl.krktransit.publicapi.application.schedule.ScheduleLookups;
 import pl.krktransit.publicapi.application.schedule.ScheduleSource;
 import pl.krktransit.publicapi.application.statistics.LineStatistics;
@@ -96,7 +98,16 @@ class PublicApiConfiguration {
 
     @Bean
     UpcomingStops upcomingStops(PositionSnapshot positions, ScheduleLookups schedule, PredictionSource predictions,
-                                OperatorForecastSource forecasts, PublicApiProperties properties) {
-        return new UpcomingStops(positions, schedule, predictions, forecasts, properties.prediction().lines());
+                                OperatorForecastSource forecasts, PublicApiProperties properties,
+                                ArrivalTally tally) {
+        return new UpcomingStops(positions, schedule, predictions, forecasts, properties.prediction().lines(), tally);
+    }
+
+    @Bean
+    ArrivalTally arrivalTally() { return new ArrivalTally(); }
+
+    @Bean(destroyMethod = "close")
+    HealthReports healthReports(ArrivalTally tally) {
+        return new HealthReports(() -> ArrivalsHealthLine.format(tally.drain()), Duration.ofMinutes(1));
     }
 }

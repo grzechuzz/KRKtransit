@@ -1,8 +1,11 @@
 package pl.krktransit.schedule.bootstrap;
 
+import com.zaxxer.hikari.HikariDataSource;
 import java.net.InetAddress;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -119,5 +122,15 @@ class ScheduleConfiguration {
                                            @Qualifier("scheduleJobExecutor") ThreadPoolTaskScheduler scheduler,
                                            ScheduleProperties properties, Clock clock) {
         return new ScheduledImportJobs(runner, scheduler, properties, clock);
+    }
+
+    @Bean(destroyMethod = "close")
+    HealthReports healthReports(DataSource source) {
+        return new HealthReports(() -> poolLines(source), Duration.ofMinutes(1));
+    }
+
+    private static List<String> poolLines(DataSource source) {
+        if (!(source instanceof HikariDataSource pool)) return List.of();
+        return PoolHealthLine.format("schedule", pool).stream().toList();
     }
 }

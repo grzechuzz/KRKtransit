@@ -22,15 +22,17 @@ public final class UpcomingStops {
     private final PredictionSource predictions;
     private final OperatorForecastSource forecasts;
     private final Set<String> modelLines;
+    private final ArrivalTally tally;
     private final ServiceCalendar calendar = new ServiceCalendar();
 
     public UpcomingStops(PositionSnapshot positions, ScheduleLookups schedule, PredictionSource predictions,
-                         OperatorForecastSource forecasts, Set<String> modelLines) {
+                         OperatorForecastSource forecasts, Set<String> modelLines, ArrivalTally tally) {
         this.positions = positions;
         this.schedule = schedule;
         this.predictions = predictions;
         this.forecasts = forecasts;
         this.modelLines = Set.copyOf(modelLines);
+        this.tally = tally;
     }
 
     public UpcomingTrip forTrip(String tripId) {
@@ -56,12 +58,16 @@ public final class UpcomingStops {
 
     private List<UpcomingStop> withModel(VehiclePosition vehicle, TripStops trip, LocalDate date, List<TripStop> rows) {
         var delays = predictions.predict(predictionRequest(vehicle, trip, date, rows));
-        return rows.stream().map(stop -> modelStop(stop, date, delays)).toList();
+        var upcoming = rows.stream().map(stop -> modelStop(stop, date, delays)).toList();
+        upcoming.forEach(tally::modelRow);
+        return upcoming;
     }
 
     private List<UpcomingStop> withOperatorForecast(VehiclePosition vehicle, TripStops trip, LocalDate date, List<TripStop> rows) {
         var forecast = forecasts.forecast(vehicle.tripId());
-        return rows.stream().map(stop -> operatorStop(stop, trip, date, forecast)).toList();
+        var upcoming = rows.stream().map(stop -> operatorStop(stop, trip, date, forecast)).toList();
+        upcoming.forEach(tally::operatorRow);
+        return upcoming;
     }
 
     private static PredictionRequest predictionRequest(VehiclePosition vehicle, TripStops trip, LocalDate date, List<TripStop> rows) {
