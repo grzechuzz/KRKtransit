@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from krktransit_prediction.application.event_projection import EventProjection
 from krktransit_prediction.application.event_sync import LineEventSync, SyncResult
 from krktransit_prediction.application.ports import Clock, LineEventsUnavailable
-from krktransit_prediction.application.prediction_stats import PredictionStats, StatsSummary
+from krktransit_prediction.application.prediction_stats import EmptyReason, PredictionStats, StatsSummary
 
 LOG = logging.getLogger(__name__)
 
@@ -94,13 +94,46 @@ class SummaryReporter:
         self._clock = clock
 
     def report(self) -> None:
-        LOG.info("Summary: %s, projection age %s", describe(self._stats.drain()), self._projection_age())
+        summary = self._stats.drain()
+        age = self._projection_age_seconds()
+        LOG.info("Summary: %s, projection age %s", describe(summary), describe_age(age))
+        LOG.info("%s", health_line(summary, age))
 
-    def _projection_age(self) -> str:
+    def _projection_age_seconds(self) -> int | None:
         oldest = self._refresher.oldest_success()
         if oldest is None:
-            return "unknown (not every line read yet)"
-        return f"{(self._clock() - oldest).total_seconds():.0f} s"
+            return None
+        return round((self._clock() - oldest).total_seconds())
+
+
+def describe_age(age: int | None) -> str:
+    if age is None:
+        return "unknown (not every line read yet)"
+    return f"{age} s"
+
+
+def health_line(summary: StatsSummary, projection_age: int | None) -> str:
+    fields = [f"computed_1m={summary.computed}", f"cache_hits_1m={summary.cache_hits}",
+              f"events_fetched_1m={summary.events_fetched}"]
+    fields += [f"empty_{reason.value}_1m={summary.empty.get(reason, 0)}" for reason in EmptyReason]
+    fields += _optional_fields(summary, projection_age)
+    return "event=prediction_health " + " ".join(fields)
+
+
+def _optional_fields(summary: StatsSummary, projection_age: int | None) -> list[str]:
+    return _mean_field(summary) + _age_field(projection_age)
+
+
+def _mean_field(summary: StatsSummary) -> list[str]:
+    if summary.mean_computation_ms is None:
+        return []
+    return [f"mean_computation_ms={summary.mean_computation_ms:.1f}"]
+
+
+def _age_field(projection_age: int | None) -> list[str]:
+    if projection_age is None:
+        return []
+    return [f"loop_age_s={projection_age}"]
 
 
 def describe(summary: StatsSummary) -> str:
