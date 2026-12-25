@@ -1,0 +1,614 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_LOKI",
+      "label": "Loki",
+      "type": "datasource",
+      "pluginId": "loki",
+      "pluginName": "Loki"
+    }
+  ],
+  "title": "KRKtransit prediction quality",
+  "uid": "krktransit-prediction-quality",
+  "tags": [
+    "krktransit"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "5m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "editable": true,
+  "panels": [
+    {
+      "type": "row",
+      "title": "Accuracy on paired samples",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "MAE",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (source) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sum_abs_s | __error__=\"\" [$__interval])) / sum by (source) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap n | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{source}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Mean absolute error weighted by the number of resolved samples; only samples with both an ML and an operator forecast"
+    },
+    {
+      "type": "timeseries",
+      "title": "Bias",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (source) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sum_s | __error__=\"\" [$__interval])) / sum by (source) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap n | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{source}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Mean signed error; positive means the forecast arrived later than the bus"
+    },
+    {
+      "type": "timeseries",
+      "title": "p95 absolute error per 5-minute window",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max by (source) (max_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, p95_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap p95_abs_s | __error__=\"\" [$__interval]))",
+          "legendFormat": "{{source}}",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "95th percentile of each 5-minute window; with several lines or distances selected it shows the highest of them, never a combined percentile"
+    },
+    {
+      "type": "timeseries",
+      "title": "ML minus ZTP MAE",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "(sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ml\" | unwrap sum_abs_s | __error__=\"\" [$__interval])) / sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ml\" | unwrap n | __error__=\"\" [$__interval]))) - (sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ztp\" | unwrap sum_abs_s | __error__=\"\" [$__interval])) / sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ztp\" | unwrap n | __error__=\"\" [$__interval])))",
+          "legendFormat": "ML − ZTP",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Negative means the model is closer to the real arrival than the operator forecast"
+    },
+    {
+      "type": "row",
+      "title": "Per line and distance",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "MAE per line and stops ahead, selected range",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ml\" | unwrap sum_abs_s | __error__=\"\" [$__range])) / sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ml\" | unwrap n | __error__=\"\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ztp\" | unwrap sum_abs_s | __error__=\"\" [$__range])) / sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ztp\" | unwrap n | __error__=\"\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, sum_abs_s | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"schedule\" | unwrap sum_abs_s | __error__=\"\" [$__range])) / sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"schedule\" | unwrap n | __error__=\"\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality \" | logfmt source, model, line, ahead, n | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | source=\"ml\" | unwrap n | __error__=\"\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, both | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap both | __error__=\"\" [$__range])) / sum by (line, ahead) (sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, sampled | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sampled | __error__=\"\" [$__range]))",
+          "legendFormat": "",
+          "queryType": "instant"
+        }
+      ],
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^MAE"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "paired coverage"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "line"
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "binary": {
+              "left": "Value #A",
+              "operator": "-",
+              "right": "Value #B"
+            },
+            "alias": "ML − ZTP"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "MAE ML",
+              "Value #B": "MAE ZTP",
+              "Value #C": "MAE schedule",
+              "Value #D": "n",
+              "Value #E": "paired coverage"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Coverage and sampler",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 30
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Forecast coverage",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, ml | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap ml | __error__=\"\" [$__interval])) / sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, sampled | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sampled | __error__=\"\" [$__interval]))",
+          "legendFormat": "ML",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, ztp | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap ztp | __error__=\"\" [$__interval])) / sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, sampled | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sampled | __error__=\"\" [$__interval]))",
+          "legendFormat": "ZTP",
+          "queryType": "range"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, both | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap both | __error__=\"\" [$__interval])) / sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_coverage \" | logfmt model, line, ahead, sampled | line=~\"${line:regex}\" | ahead=~\"${ahead:regex}\" | model=~\"${model}\" | unwrap sampled | __error__=\"\" [$__interval]))",
+          "legendFormat": "both",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Share of sampled upcoming stops that had an ML prediction, an operator forecast, or both; accuracy is measured on both only"
+    },
+    {
+      "type": "timeseries",
+      "title": "Sampler",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt sampled_5m | unwrap sampled_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "sampled",
+          "queryType": "range"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt resolved_5m | unwrap resolved_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "resolved",
+          "queryType": "range"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt unpaired_5m | unwrap unpaired_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "unpaired",
+          "queryType": "range"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt late_event_5m | unwrap late_event_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "late_event",
+          "queryType": "range"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt estimated_5m | unwrap estimated_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "estimated",
+          "queryType": "range"
+        },
+        {
+          "refId": "F",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt expired_5m | unwrap expired_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "expired",
+          "queryType": "range"
+        },
+        {
+          "refId": "G",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt dropped_5m | unwrap dropped_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "dropped",
+          "queryType": "range"
+        },
+        {
+          "refId": "H",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "sum(sum_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt skipped_5m | unwrap skipped_5m | __error__=\"\" [$__interval]))",
+          "legendFormat": "skipped",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Counts per 5-minute window: skipped counts trips left out by the per-cycle budget"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "line",
+        "label": "Line",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "query": "139,163,179,304,578",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "139",
+            "value": "139"
+          },
+          {
+            "selected": false,
+            "text": "163",
+            "value": "163"
+          },
+          {
+            "selected": false,
+            "text": "179",
+            "value": "179"
+          },
+          {
+            "selected": false,
+            "text": "304",
+            "value": "304"
+          },
+          {
+            "selected": false,
+            "text": "578",
+            "value": "578"
+          }
+        ]
+      },
+      {
+        "name": "ahead",
+        "label": "Stops ahead",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "query": "1,2,3,4,5",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "1",
+            "value": "1"
+          },
+          {
+            "selected": false,
+            "text": "2",
+            "value": "2"
+          },
+          {
+            "selected": false,
+            "text": "3",
+            "value": "3"
+          },
+          {
+            "selected": false,
+            "text": "4",
+            "value": "4"
+          },
+          {
+            "selected": false,
+            "text": "5",
+            "value": "5"
+          }
+        ]
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "textbox",
+        "query": ".+",
+        "current": {
+          "text": ".+",
+          "value": ".+"
+        },
+        "description": "Regular expression for the ML model version, for example lightgbm-e2-20261122"
+      }
+    ]
+  }
+}

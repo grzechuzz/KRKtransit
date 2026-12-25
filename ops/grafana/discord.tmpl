@@ -1,0 +1,13 @@
+{{ define "krktransit.title" }}KRKtransit · {{ if eq .Status "firing" }}🔴 FIRING{{ else }}✅ RESOLVED{{ end }}{{ end }}
+
+{{ define "krktransit.subject" }}{{ with .Labels.feed }} · {{ . }}{{ end }}{{ with .Labels.source }} · {{ . }}{{ end }}{{ with .Labels.pool }} · {{ . }}{{ end }}{{ with .Labels.mountpoint }} · {{ . }}{{ end }}{{ with .Labels.service }} · {{ . }}{{ end }}{{ with .Labels.job }} · {{ . }}{{ end }}{{ with .Labels.probe }} · {{ . }}{{ end }}{{ end }}
+
+{{ define "krktransit.alert" }}**{{ .Labels.alertname }}**{{ template "krktransit.subject" . }}
+{{ if eq .Status "firing" }}{{ with .Annotations.summary }}{{ . }}{{ end }}{{ with .Annotations.description }}{{ . }}{{ end }}{{ with index .Values "B" }}
+Value: {{ . }}{{ end }}{{ else }}Condition cleared.{{ end }}
+[Open in Grafana]({{ .GeneratorURL }})
+{{ end }}
+
+{{ define "krktransit.message" }}{{ range .Alerts.Firing }}{{ template "krktransit.alert" . }}
+{{ end }}{{ range .Alerts.Resolved }}{{ template "krktransit.alert" . }}
+{{ end }}{{ end }}
