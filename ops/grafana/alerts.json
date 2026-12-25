@@ -369,6 +369,998 @@
           "notification_settings": {
             "receiver": "discord"
           }
+        },
+        {
+          "uid": "krktransit-heartbeat-schedule",
+          "title": "schedule stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"schedule\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "schedule has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-heartbeat-stop-events",
+          "title": "stop-events stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"stop-events\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "stop-events has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-heartbeat-live-vehicles",
+          "title": "live-vehicles stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"live-vehicles\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "live-vehicles has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-heartbeat-ingestion",
+          "title": "ingestion stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"ingestion\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "ingestion has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-heartbeat-prediction",
+          "title": "prediction stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"prediction\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "prediction has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-heartbeat-public-api",
+          "title": "public-api stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"public-api\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "public-api has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-loop-stalled",
+          "title": "Processing loop stalled",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (service) (last_over_time({stream=\"container\"} |= \"loop_age_s=\" | logfmt | unwrap loop_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        300
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "{{ $labels.service }} has not finished a processing cycle for over 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-feed-no-new-content",
+          "title": "Feed brings no new content",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap last_admit_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        600
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Feed {{ $labels.feed }} has delivered no new content for over 10 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord",
+            "mute_time_intervals": [
+              "krktransit-night"
+            ]
+          }
+        },
+        {
+          "uid": "krktransit-feed-stale-data",
+          "title": "Feed data is stale",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap newest_entity_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        300
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "The newest entity in feed {{ $labels.feed }} is over 5 minutes old"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord",
+            "mute_time_intervals": [
+              "krktransit-night"
+            ]
+          }
+        },
+        {
+          "uid": "krktransit-feed-stale-share",
+          "title": "Feed mostly stale",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap stale_ratio | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.5
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "10m",
+          "annotations": {
+            "summary": "Over half of the entities in feed {{ $labels.feed }} are older than 2 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord",
+            "mute_time_intervals": [
+              "krktransit-night"
+            ]
+          }
+        },
+        {
+          "uid": "krktransit-feed-failing",
+          "title": "Realtime feed failing",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (feed) (last_over_time({stream=\"container\"} |= \"event=feed_health \" | logfmt | unwrap consecutive_failures | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        10
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Feed {{ $labels.feed }} has failed more than 10 polls in a row"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord",
+            "mute_time_intervals": [
+              "krktransit-night"
+            ]
+          }
+        },
+        {
+          "uid": "krktransit-ingestion-empty",
+          "title": "Ingestion publishes no observations",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(sum_over_time({stream=\"container\", service=\"ingestion\"} |= \"Published \" | regexp \"Published (?P<published>[0-9]+) observations\" | unwrap published | __error__=\"\" [15m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Realtime ingestion has published no observations for 15 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-ingestion-loss",
+          "title": "Ingestion dropping observations",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"ingestion\"} |~ \"Publication: |publication buffer is full\" [10m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Realtime ingestion lost or discarded observations"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-statistics-pool-saturated",
+          "title": "Statistics pool saturated",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "min by (pool) (min_over_time({stream=\"container\"} |= \"event=pool_health \" | logfmt | pool=\"statistics\" | unwrap pending | __error__=\"\" [10m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Statistics queries have waited for a database connection for 10 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-statistics-rejecting",
+          "title": "Statistics rejecting queries",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 600,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "min by (service) (min_over_time({stream=\"container\"} |= \"event=statistics_health \" | logfmt | unwrap rejected_1m | __error__=\"\" [10m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "Statistics queries have been rejected every minute for 10 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-stream-not-consumed",
+          "title": "Observation stream not consumed",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (service, source) (last_over_time({stream=\"container\"} |= \"event=stream_health \" | logfmt | unwrap last_consumed_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        300
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "{{ $labels.service }} has not consumed {{ $labels.source }} for over 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord",
+            "mute_time_intervals": [
+              "krktransit-night"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "muteTimes": [
+    {
+      "orgId": 1,
+      "name": "krktransit-night",
+      "time_intervals": [
+        {
+          "times": [
+            {
+              "start_time": "00:00",
+              "end_time": "04:30"
+            }
+          ],
+          "location": "Europe/Warsaw"
         }
       ]
     }
