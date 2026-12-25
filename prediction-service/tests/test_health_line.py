@@ -1,5 +1,34 @@
-from krktransit_prediction.adapter.background import describe_age, health_line
-from krktransit_prediction.application.prediction_stats import EmptyReason, StatsSummary
+from datetime import UTC, datetime, timedelta
+
+from krktransit_prediction.adapter.background import ProjectionRefresher, describe_age, health_line
+from krktransit_prediction.application.event_sync import SyncResult
+from krktransit_prediction.application.ports import LineEventsUnavailable
+from krktransit_prediction.application.prediction_stats import EmptyReason, PredictionStats, StatsSummary
+
+START = datetime(2026, 12, 25, 12, 0, tzinfo=UTC)
+
+
+class SteppingClock:
+    def __init__(self) -> None:
+        self.now = START
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+class ReachableLines:
+    def __init__(self, reachable: set[str]) -> None:
+        self._reachable = reachable
+
+    def refresh(self, line: str) -> SyncResult:
+        if line not in self._reachable:
+            raise LineEventsUnavailable(line)
+        return SyncResult(line, 0, 0, False)
+
+
+class IgnoredProjection:
+    def expire(self, now: datetime) -> None:
+        pass
 
 
 def test_health_line_reports_minute_counts_reasons_and_ages() -> None:
@@ -11,11 +40,22 @@ def test_health_line_reports_minute_counts_reasons_and_ages() -> None:
         " empty_unsupported_horizon_1m=2 empty_failed_1m=0 mean_computation_ms=57.8 loop_age_s=10")
 
 
-def test_health_line_leaves_out_values_that_are_not_known() -> None:
-    line = health_line(StatsSummary(0, 0, 0), None)
+def test_health_line_leaves_out_an_unknown_mean_and_always_reports_the_loop_age() -> None:
+    line = health_line(StatsSummary(0, 0, 0), 300)
 
     assert "mean_computation_ms" not in line
-    assert "loop_age_s" not in line
+    assert line.endswith(" loop_age_s=300")
+
+
+def test_lines_never_refreshed_count_from_the_start() -> None:
+    clock = SteppingClock()
+    refresher = ProjectionRefresher(ReachableLines({"52"}), IgnoredProjection(), frozenset({"52", "304"}),
+                                    PredictionStats(), clock)
+    clock.now = START + timedelta(minutes=1)
+    refresher.refresh_all()
+
+    assert refresher.stalest_refresh() == START
+    assert refresher.oldest_success() is None
 
 
 def test_summary_age_keeps_its_human_wording() -> None:
