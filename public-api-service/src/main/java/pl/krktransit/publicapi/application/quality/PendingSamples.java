@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 final class PendingSamples {
     private final int maximum;
@@ -30,8 +31,8 @@ final class PendingSamples {
 
     Resolution resolve(ObservedArrival arrival) {
         arrived.put(arrival.target(), arrival.eventTime());
-        var samples = pending.remove(arrival.target());
-        if (samples == null) return Resolution.NONE;
+        var samples = Objects.requireNonNullElse(pending.remove(arrival.target()), List.<Sample>of());
+        if (samples.isEmpty()) return Resolution.NONE;
         size -= samples.size();
         if (arrival.estimated()) return new Resolution(List.of(), 0, samples.size());
         var resolved = samples.stream().filter(sample -> sample.precedes(arrival)).toList();

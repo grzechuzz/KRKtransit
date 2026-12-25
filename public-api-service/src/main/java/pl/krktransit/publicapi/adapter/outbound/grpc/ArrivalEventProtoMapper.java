@@ -14,7 +14,7 @@ final class ArrivalEventProtoMapper {
     ListLineEventsRequest request(String cityId, String lineNumber, EventCursor after) {
         var request = ListLineEventsRequest.newBuilder().setCityId(cityId).setLineNumber(lineNumber)
                 .setCreatedAfter(ProtoTimes.timestamp(after.createdAfter())).setPageSize(PAGE_SIZE);
-        if (after.afterId() != null) request.setAfterId(after.afterId());
+        if (after.hasAfterId()) request.setAfterId(after.afterId());
         return request.build();
     }
 

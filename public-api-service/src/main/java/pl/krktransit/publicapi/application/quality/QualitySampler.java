@@ -82,7 +82,7 @@ public final class QualitySampler {
     }
 
     private void readPages(String line, Instant deadline) {
-        for (int page = 0; page < MAXIMUM_PAGES_PER_LINE && isBefore(deadline); page++) {
+        for (int page = 0; canReadPage(page, deadline); page++) {
             var read = arrivals.page(settings.cityId(), line, cursors.get(line));
             read.arrivals().forEach(arrival -> window.resolved(pending.resolve(arrival), arrival));
             cursors.put(line, read.next());
@@ -91,12 +91,14 @@ public final class QualitySampler {
     }
 
     private void arrivalsRecovered(String line) {
-        if (!unavailableLines.remove(line)) return;
+        boolean wasUnavailable = unavailableLines.remove(line);
+        if (!wasUnavailable) return;
         LOG.log(System.Logger.Level.INFO, "Arrival events of line {0} are available again for prediction quality", line);
     }
 
     private void arrivalsFailed(String line, ArrivalEventsUnavailable failure) {
-        if (!unavailableLines.add(line)) return;
+        boolean newlyUnavailable = unavailableLines.add(line);
+        if (!newlyUnavailable) return;
         LOG.log(System.Logger.Level.WARNING, "Arrival events of line {0} unavailable for prediction quality: {1}", line,
                 failure.getMessage());
     }
@@ -106,14 +108,16 @@ public final class QualitySampler {
         int budget = Math.min(settings.maximumTripsPerCycle(), trips.size());
         int sampled = 0;
         for (var tripId : rotatedSelection(trips, budget)) {
-            if (!isBefore(deadline)) break;
+            if (isPast(deadline)) break;
             sampleTrip(tripId);
             sampled++;
         }
         window.skipped(trips.size() - sampled);
     }
 
-    private boolean isBefore(Instant deadline) { return clock.instant().isBefore(deadline); }
+    private boolean canReadPage(int page, Instant deadline) { return page < MAXIMUM_PAGES_PER_LINE && !isPast(deadline); }
+
+    private boolean isPast(Instant deadline) { return !clock.instant().isBefore(deadline); }
 
     private List<String> modelTrips() {
         return vehicles.current().stream().filter(vehicle -> settings.lines().contains(vehicle.lineNumber()))
