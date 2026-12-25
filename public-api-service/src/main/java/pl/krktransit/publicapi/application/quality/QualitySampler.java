@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import pl.krktransit.publicapi.application.ApiFailure;
 import pl.krktransit.publicapi.application.schedule.ScheduleLookups;
@@ -43,7 +45,7 @@ public final class QualitySampler {
     private final QualityWindow window = new QualityWindow();
     private String model = UNKNOWN_MODEL;
     private int rotation;
-    private boolean arrivalsAvailable = true;
+    private final Set<String> unavailableLines = new HashSet<>();
 
     public QualitySampler(LiveVehicles vehicles, PositionSnapshot positions, ScheduleLookups schedule,
                           PredictionSource predictions, OperatorForecastSource forecasts, ArrivalEventSource arrivals,
@@ -61,25 +63,26 @@ public final class QualitySampler {
         settings.lines().forEach(line -> cursors.put(line, start));
     }
 
-    public synchronized void cycle() {
-        settings.lines().forEach(this::readArrivals);
+    public void cycle() {
+        var deadline = clock.instant().plus(settings.maximumCycle());
+        settings.lines().forEach(line -> readArrivals(line, deadline));
         window.expired(pending.expire(clock.instant()));
-        sampleTrips();
+        sampleTrips(deadline);
     }
 
-    public synchronized QualitySnapshot drain() { return window.drain(pending.size()); }
+    public QualitySnapshot drain() { return window.drain(pending.size()); }
 
-    private void readArrivals(String line) {
+    private void readArrivals(String line, Instant deadline) {
         try {
-            readPages(line);
-            arrivalsRecovered();
+            readPages(line, deadline);
+            arrivalsRecovered(line);
         } catch (ArrivalEventsUnavailable failure) {
-            arrivalsFailed(failure);
+            arrivalsFailed(line, failure);
         }
     }
 
-    private void readPages(String line) {
-        for (int page = 0; page < MAXIMUM_PAGES_PER_LINE; page++) {
+    private void readPages(String line, Instant deadline) {
+        for (int page = 0; page < MAXIMUM_PAGES_PER_LINE && isBefore(deadline); page++) {
             var read = arrivals.page(settings.cityId(), line, cursors.get(line));
             read.arrivals().forEach(arrival -> window.resolved(pending.resolve(arrival), arrival));
             cursors.put(line, read.next());
@@ -87,24 +90,30 @@ public final class QualitySampler {
         }
     }
 
-    private void arrivalsRecovered() {
-        if (arrivalsAvailable) return;
-        arrivalsAvailable = true;
-        LOG.log(System.Logger.Level.INFO, "Arrival events are available again for prediction quality");
+    private void arrivalsRecovered(String line) {
+        if (!unavailableLines.remove(line)) return;
+        LOG.log(System.Logger.Level.INFO, "Arrival events of line {0} are available again for prediction quality", line);
     }
 
-    private void arrivalsFailed(ArrivalEventsUnavailable failure) {
-        if (!arrivalsAvailable) return;
-        arrivalsAvailable = false;
-        LOG.log(System.Logger.Level.WARNING, "Arrival events unavailable for prediction quality: {0}", failure.getMessage());
+    private void arrivalsFailed(String line, ArrivalEventsUnavailable failure) {
+        if (!unavailableLines.add(line)) return;
+        LOG.log(System.Logger.Level.WARNING, "Arrival events of line {0} unavailable for prediction quality: {1}", line,
+                failure.getMessage());
     }
 
-    private void sampleTrips() {
+    private void sampleTrips(Instant deadline) {
         var trips = modelTrips();
         int budget = Math.min(settings.maximumTripsPerCycle(), trips.size());
-        rotatedSelection(trips, budget).forEach(this::sampleTrip);
-        window.skipped(trips.size() - budget);
+        int sampled = 0;
+        for (var tripId : rotatedSelection(trips, budget)) {
+            if (!isBefore(deadline)) break;
+            sampleTrip(tripId);
+            sampled++;
+        }
+        window.skipped(trips.size() - sampled);
     }
+
+    private boolean isBefore(Instant deadline) { return clock.instant().isBefore(deadline); }
 
     private List<String> modelTrips() {
         return vehicles.current().stream().filter(vehicle -> settings.lines().contains(vehicle.lineNumber()))
@@ -135,10 +144,10 @@ public final class QualitySampler {
     private void sampleRows(VehiclePosition vehicle, TripStops trip) {
         var selected = selection.select(vehicle, trip);
         if (!selected.inProgress()) return;
-        var sampledAt = clock.instant();
         var delays = predictions.predict(PredictionRequest.forRows(vehicle, trip, selected.serviceDate(), selected.rows()));
         rememberModel(delays);
         var forecast = forecasts.forecast(vehicle.tripId());
+        var sampledAt = clock.instant();
         var rows = selected.rows();
         for (int index = 0; index < rows.size(); index++) {
             var scope = new SampleScope(model, trip.lineNumber(), index + 1);

@@ -12,7 +12,7 @@ final class PendingSamples {
     private final Duration maximumAge;
     private final Map<TargetKey, List<Sample>> pending = new HashMap<>();
     private final Map<TargetKey, Instant> arrived = new HashMap<>();
-    private int size;
+    private volatile int size;
 
     PendingSamples(int maximum, Duration maximumAge) {
         this.maximum = maximum;

@@ -46,6 +46,7 @@ class QualitySamplerTest {
     private final Events events = new Events();
     private final List<String> predicted = new ArrayList<>();
     private boolean forecastsAvailable = true;
+    private Duration predictionTime = Duration.ZERO;
 
     @Test
     void comparesModelOperatorAndScheduleOnTheSameSampleAgainstTheDetectedArrival() {
@@ -163,6 +164,34 @@ class QualitySamplerTest {
     }
 
     @Test
+    void tripsLeftWhenTheCycleRunsOutOfTimeAreSkipped() {
+        trip(TRIP);
+        trip(OTHER);
+        predictionTime = Duration.ofSeconds(50);
+        var sampler = sampler(60, 100);
+
+        sampler.cycle();
+
+        assertThat(predicted).containsExactly(OTHER);
+        assertThat(sampler.drain().counts().skipped()).isEqualTo(1);
+    }
+
+    @Test
+    void theSampleIsTakenAfterBothForecastsSoAnArrivalDuringTheCallsIsLate() {
+        trip(TRIP);
+        predictionTime = Duration.ofSeconds(20);
+        var sampler = sampler(60, 100);
+        sampler.cycle();
+        events.arrive(TRIP, 3, OBSERVED.plusSeconds(10), false);
+
+        sampler.cycle();
+        var snapshot = sampler.drain();
+
+        assertThat(snapshot.errors()).isEmpty();
+        assertThat(snapshot.counts().lateEvent()).isEqualTo(1);
+    }
+
+    @Test
     void unavailableArrivalEventsDoNotStopSampling() {
         trip(TRIP);
         events.unavailable = true;
@@ -187,10 +216,11 @@ class QualitySamplerTest {
     private QualitySampler sampler(int tripsPerCycle, int maximumPending) {
         var positions = new PositionSnapshot(() -> List.copyOf(vehicles), Duration.ofMillis(1), clock);
         var settings = new QualitySettings("krakow", Set.of("139"), tripsPerCycle, maximumPending, Duration.ofMinutes(90),
-                Duration.ofMinutes(2));
+                Duration.ofMinutes(2), Duration.ofSeconds(45));
         return new QualitySampler(new LiveVehicles(positions, schedule), positions, new ScheduleLookups(schedule),
                 request -> {
                     predicted.add(request.tripId());
+                    clock.advance(predictionTime);
                     return new PredictedDelays(request.targetSequences().stream().collect(Collectors.toMap(s -> s, s -> 60)), MODEL);
                 }, tripId -> forecastsAvailable ? forecast() : OperatorForecast.NONE, events, settings, clock);
     }

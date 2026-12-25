@@ -63,6 +63,7 @@ public-api:
     maximum-pending: 20000
     maximum-age: 90m
     lookback: 2m
+    maximum-cycle: 45s
   rate-limits:
     maximum-tracked-clients: 100000
     routes:

@@ -15,25 +15,25 @@ final class QualityWindow {
     private long dropped;
     private long skipped;
 
-    void covered(SampleScope scope, boolean hasModel, boolean hasOperator) {
+    synchronized void covered(SampleScope scope, boolean hasModel, boolean hasOperator) {
         coverage.merge(scope, Coverage.EMPTY.plus(hasModel, hasOperator), QualityWindow::combined);
         if (!isPaired(hasModel, hasOperator)) unpaired++;
     }
 
-    void resolved(PendingSamples.Resolution resolution, ObservedArrival arrival) {
+    synchronized void resolved(PendingSamples.Resolution resolution, ObservedArrival arrival) {
         resolution.resolved().forEach(sample -> record(sample, arrival));
         resolved += resolution.resolved().size();
         lateEvent += resolution.late();
         estimated += resolution.estimated();
     }
 
-    void expired(int samples) { expired += samples; }
+    synchronized void expired(int samples) { expired += samples; }
 
-    void dropped() { dropped++; }
+    synchronized void dropped() { dropped++; }
 
-    void skipped(int trips) { skipped += trips; }
+    synchronized void skipped(int trips) { skipped += trips; }
 
-    QualitySnapshot drain(int pending) {
+    synchronized QualitySnapshot drain(int pending) {
         var snapshot = new QualitySnapshot(summaries(), coverage, counts(pending));
         reset();
         return snapshot;

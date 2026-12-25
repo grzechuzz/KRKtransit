@@ -95,10 +95,10 @@ public record PublicApiProperties(List<String> allowedOrigins, Statistics statis
     }
 
     public record Quality(boolean enabled, String cityId, Duration interval, Duration eventsDeadline, int maximumTripsPerCycle,
-                          int maximumPending, Duration maximumAge, Duration lookback) {
+                          int maximumPending, Duration maximumAge, Duration lookback, Duration maximumCycle) {
         public Quality {
             if (cityId == null || cityId.isBlank()) throw new IllegalArgumentException("Quality city ID is required");
-            requirePositive(interval, eventsDeadline, maximumAge, lookback);
+            requirePositive(interval, eventsDeadline, maximumAge, lookback, maximumCycle);
             requirePositive(maximumTripsPerCycle, maximumPending);
         }
     }

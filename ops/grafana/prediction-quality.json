@@ -137,7 +137,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "95th percentile of each 5-minute window; with several lines or distances selected it shows the highest of them, never a combined percentile"
+      "description": "Highest 5-minute p95 within each point: with several lines or distances selected, or when a point spans several 5-minute windows on a long range, it is the maximum of those window percentiles, never a percentile of all samples"
     },
     {
       "type": "timeseries",
@@ -379,7 +379,7 @@
       ],
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 8,
         "x": 0,
         "y": 31
       },
@@ -391,6 +391,39 @@
       },
       "options": {},
       "description": "Share of sampled upcoming stops that had an ML prediction, an operator forecast, or both; accuracy is measured on both only"
+    },
+    {
+      "type": "timeseries",
+      "title": "Pending samples",
+      "datasource": {
+        "type": "loki",
+        "uid": "${DS_LOKI}"
+      },
+      "interval": "5m",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${DS_LOKI}"
+          },
+          "expr": "max(max_over_time({stream=\"container\", service=\"public-api\"} |= \"event=prediction_quality_health \" | logfmt pending | unwrap pending | __error__=\"\" [$__interval]))",
+          "legendFormat": "pending",
+          "queryType": "range"
+        }
+      ],
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 31
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Samples waiting for their arrival at the end of each window; the sampler keeps at most the configured limit"
     },
     {
       "type": "timeseries",
@@ -484,8 +517,8 @@
       ],
       "gridPos": {
         "h": 8,
-        "w": 12,
-        "x": 12,
+        "w": 8,
+        "x": 16,
         "y": 31
       },
       "fieldConfig": {
@@ -493,7 +526,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "Counts per 5-minute window: skipped counts trips left out by the per-cycle budget"
+      "description": "Counts per 5-minute window: skipped counts trips left out by the per-cycle trip or time budget"
     }
   ],
   "templating": {

@@ -14,8 +14,10 @@ final class QualityReports implements AutoCloseable {
     private final QualitySampler sampler;
     private final boolean enabled;
     private final Duration interval;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
+    private final ScheduledExecutorService sampling = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("prediction-quality").daemon().factory());
+    private final ScheduledExecutorService reporting = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("prediction-quality-report").daemon().factory());
     private boolean failing;
 
     QualityReports(QualitySampler sampler, boolean enabled, Duration interval) {
@@ -27,8 +29,8 @@ final class QualityReports implements AutoCloseable {
     @EventListener(ApplicationReadyEvent.class)
     void start() {
         if (!enabled) return;
-        scheduler.scheduleWithFixedDelay(this::sample, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
-        scheduler.scheduleAtFixedRate(this::publish, WINDOW.toMillis(), WINDOW.toMillis(), TimeUnit.MILLISECONDS);
+        sampling.scheduleWithFixedDelay(this::sample, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
+        reporting.scheduleAtFixedRate(this::publish, WINDOW.toMillis(), WINDOW.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     private void sample() {
@@ -62,6 +64,7 @@ final class QualityReports implements AutoCloseable {
 
     @Override
     public void close() {
-        scheduler.shutdownNow();
+        sampling.shutdownNow();
+        reporting.shutdownNow();
     }
 }

@@ -124,7 +124,7 @@ class PublicApiConfiguration {
                                   PublicApiProperties properties, Clock clock) {
         var quality = properties.quality();
         var settings = new QualitySettings(quality.cityId(), properties.prediction().lines(), quality.maximumTripsPerCycle(),
-                quality.maximumPending(), quality.maximumAge(), quality.lookback());
+                quality.maximumPending(), quality.maximumAge(), quality.lookback(), quality.maximumCycle());
         return new QualitySampler(vehicles, positions, schedule, predictions, forecasts, arrivals, settings, clock);
     }
 
