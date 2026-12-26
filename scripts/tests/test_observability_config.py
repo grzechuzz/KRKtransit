@@ -5,7 +5,8 @@ from pathlib import Path
 
 OPS = Path(__file__).resolve().parents[2] / 'ops'
 DASHBOARD = OPS / 'grafana' / 'krktransit.json'
-HEALTH_DASHBOARDS = [OPS / 'grafana' / 'backend.json', OPS / 'grafana' / 'data-quality.json']
+HEALTH_DASHBOARDS = [OPS / 'grafana' / 'backend.json', OPS / 'grafana' / 'data-quality.json',
+                     OPS / 'grafana' / 'prediction-quality.json']
 ALERTS = OPS / 'grafana' / 'alerts.json'
 PLACEHOLDERS = {'${DS_PROMETHEUS}', '${DS_LOKI}'}
 ACCOUNT_MARKERS = re.compile(r'grafana\.net|glc_|discord(app)?\.com|r2\.cloudflarestorage\.com|hooks?/[0-9]')
