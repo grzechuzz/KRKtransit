@@ -7,7 +7,7 @@ import pl.krktransit.schedule.application.importing.ImportFailure;
 import pl.krktransit.schedule.application.querying.LookupFailure;
 
 final class GrpcFailureMapper {
-    private static final Metadata.Key<String> ERROR_CODE =
+    static final Metadata.Key<String> ERROR_CODE =
             Metadata.Key.of("schedule-error-code", Metadata.ASCII_STRING_MARSHALLER);
 
     StatusRuntimeException invalidArgument(IllegalArgumentException failure) {
@@ -17,9 +17,15 @@ final class GrpcFailureMapper {
     StatusRuntimeException lookup(LookupFailure failure) {
         Status status = switch (failure.kind()) {
             case UNKNOWN_FEED, ENTITY_NOT_FOUND -> Status.NOT_FOUND;
-            case NOT_PUBLISHED, VERSION_UNAVAILABLE -> Status.FAILED_PRECONDITION;
+            case NOT_PUBLISHED, VERSION_UNAVAILABLE, PROJECTION_NOT_READY, CALENDAR_UNAVAILABLE ->
+                    Status.FAILED_PRECONDITION;
         };
         return error(status, failure.kind().name(), failure.getMessage());
+    }
+
+    StatusRuntimeException responseTooLarge() {
+        return error(Status.RESOURCE_EXHAUSTED, "RESPONSE_TOO_LARGE",
+                "Response exceeds the size limit; the same request will fail again");
     }
 
     StatusRuntimeException storage(ImportFailure failure) {

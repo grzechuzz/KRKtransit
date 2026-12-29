@@ -3,6 +3,7 @@ package pl.krktransit.schedule.adapter.outbound.gtfscsv;
 import org.apache.commons.csv.CSVRecord;
 import pl.krktransit.schedule.application.importing.ImportFailure;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.schedule.BoardingType;
 import pl.krktransit.schedule.domain.schedule.GtfsTime;
 import pl.krktransit.schedule.domain.schedule.Route;
 import pl.krktransit.schedule.domain.schedule.ShapePoint;
@@ -14,15 +15,17 @@ final class GtfsRow {
     private final FeedId feed;
     private final GtfsTable table;
     private final CSVRecord row;
+    private final RejectedValues rejected;
 
-    GtfsRow(FeedId feed, GtfsTable table, CSVRecord row) {
+    GtfsRow(FeedId feed, GtfsTable table, CSVRecord row, RejectedValues rejected) {
         this.feed = feed;
         this.table = table;
         this.row = row;
+        this.rejected = rejected;
     }
 
     Route route() {
-        return new Route(scopedId("route_id"), requiredText("route_short_name"));
+        return new Route(scopedId("route_id"), requiredText("route_short_name"), routeType());
     }
 
     Stop stop() {
@@ -42,12 +45,39 @@ final class GtfsRow {
 
     StopTime stopTime() {
         return new StopTime(scopedId("trip_id"), integer("stop_sequence"),
-                scopedId("stop_id"), time("arrival_time"), time("departure_time"));
+                scopedId("stop_id"), time("arrival_time"), time("departure_time"),
+                boarding("pickup_type"), boarding("drop_off_type"));
     }
 
     ShapePoint shapePoint() {
         return new ShapePoint(scopedId("shape_id"), decimal("shape_pt_lat"), decimal("shape_pt_lon"),
                 integer("shape_pt_sequence"));
+    }
+
+    private Integer routeType() {
+        String value = strippedText("route_type");
+        if (value.isEmpty()) return null;
+        Integer type = nullableInteger(value);
+        if (type != null && type >= 0 && type <= Short.MAX_VALUE) return type;
+        rejected.add("route_type");
+        return null;
+    }
+
+    private BoardingType boarding(String column) {
+        String value = strippedText(column);
+        if (value.isEmpty()) return BoardingType.REGULAR;
+        Integer code = nullableInteger(value);
+        BoardingType type = code == null ? BoardingType.UNAVAILABLE : BoardingType.of(code);
+        if (code == null || type.code() != code) rejected.add(column);
+        return type;
+    }
+
+    private static Integer nullableInteger(String value) {
+        try {
+            return Integer.valueOf(value);
+        } catch (NumberFormatException failure) {
+            return null;
+        }
     }
 
     private String scopedId(String column) {
@@ -73,6 +103,11 @@ final class GtfsRow {
     private String nullableText(String column) {
         String value = text(column);
         return value == null || value.isEmpty() ? null : value;
+    }
+
+    private String strippedText(String column) {
+        String value = text(column);
+        return value == null ? "" : value.strip();
     }
 
     private int integer(String column) {

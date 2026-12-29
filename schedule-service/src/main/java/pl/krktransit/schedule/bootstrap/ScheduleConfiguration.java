@@ -25,15 +25,19 @@ import pl.krktransit.schedule.adapter.outbound.http.HttpFeedDownloader;
 import pl.krktransit.schedule.adapter.outbound.postgres.PostgresSchedulePublication;
 import pl.krktransit.schedule.adapter.outbound.postgres.PostgresScheduleReader;
 import pl.krktransit.schedule.application.importing.ImportFeed;
+import pl.krktransit.schedule.application.importing.RebuildOutdatedVersion;
 import pl.krktransit.schedule.application.port.ArchiveStore;
 import pl.krktransit.schedule.application.port.FeedDownloader;
 import pl.krktransit.schedule.application.port.FeedParser;
 import pl.krktransit.schedule.application.port.SchedulePublication;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.querying.ScheduleQueries;
+import pl.krktransit.schedule.contracts.v1.ScheduleServiceGrpc;
 
 @Configuration(proxyBeanMethods = false)
 class ScheduleConfiguration {
+    private static final int MAX_CONCURRENT_PROJECTION_CALLS = 2;
+
     @Bean
     Clock scheduleClock() { return Clock.systemUTC(); }
 
@@ -74,6 +78,16 @@ class ScheduleConfiguration {
     }
 
     @Bean
+    @Order(2)
+    @GlobalServerInterceptor
+    ConcurrentCallsInterceptor projectionConcurrencyLimit() {
+        return ConcurrentCallsInterceptor.forMethods(MAX_CONCURRENT_PROJECTION_CALLS, List.of(
+                ScheduleServiceGrpc.getListScheduleVersionsMethod(),
+                ScheduleServiceGrpc.getGetScheduleCatalogMethod(),
+                ScheduleServiceGrpc.getGetLinePatternsMethod()));
+    }
+
+    @Bean
     ArchiveStore archiveStore(ScheduleProperties properties) {
         return new ContentAddressedArchiveStore(properties.archiveDirectory());
     }
@@ -97,11 +111,18 @@ class ScheduleConfiguration {
         return new ImportFeed(publication, archives, parser);
     }
 
+    @Bean
+    RebuildOutdatedVersion rebuildOutdatedVersion(SchedulePublication publication, ArchiveStore archives,
+                                                  FeedParser parser) {
+        return new RebuildOutdatedVersion(publication, archives, parser);
+    }
+
     @Bean(destroyMethod = "close")
     ImportCycleRunner importCycleRunner(ScheduleProperties properties, FeedDownloader downloader,
-                                       ImportFeed importer, SchedulePublication publication) {
+                                       ImportFeed importer, RebuildOutdatedVersion rebuilder,
+                                       SchedulePublication publication) {
         var download = properties.download();
-        return new ImportCycleRunner(properties.feedConfigs(), downloader, importer, publication,
+        return new ImportCycleRunner(properties.feedConfigs(), downloader, importer, rebuilder, publication,
                 download.maxConcurrent(), download.maxPerHost());
     }
 

@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package krktransit.schedule.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option java_package = "pl.krktransit.schedule.contracts.v1";
 option java_multiple_files = true;
 option java_outer_classname = "ScheduleServiceProto";
@@ -13,6 +15,9 @@ service ScheduleService {
   rpc GetTripContext(GetTripContextRequest) returns (GetTripContextResponse);
   rpc GetShape(GetShapeRequest) returns (GetShapeResponse);
   rpc GetLineRoutes(GetLineRoutesRequest) returns (GetLineRoutesResponse);
+  rpc ListScheduleVersions(ListScheduleVersionsRequest) returns (ListScheduleVersionsResponse);
+  rpc GetScheduleCatalog(GetScheduleCatalogRequest) returns (GetScheduleCatalogResponse);
+  rpc GetLinePatterns(GetLinePatternsRequest) returns (GetLinePatternsResponse);
 }
 
 message FeedId {
@@ -117,4 +122,109 @@ message RouteSegment {
 message RoutePoint {
   optional double latitude = 1;
   optional double longitude = 2;
+}
+
+enum ProjectionState {
+  PROJECTION_STATE_UNSPECIFIED = 0;
+  PROJECTION_STATE_NOT_READY = 1;
+  PROJECTION_STATE_NO_CALENDAR = 2;
+  PROJECTION_STATE_READY = 3;
+}
+
+enum CalendarIssue {
+  CALENDAR_ISSUE_UNSPECIFIED = 0;
+  CALENDAR_ISSUE_MISSING_FILES = 1;
+  CALENDAR_ISSUE_INVALID_CONTENT = 2;
+  CALENDAR_ISSUE_CONFLICTING_ENTRIES = 3;
+  CALENDAR_ISSUE_RANGE_TOO_LONG = 4;
+  CALENDAR_ISSUE_NO_DATES = 5;
+  CALENDAR_ISSUE_TOO_MANY_SERVICE_DAYS = 6;
+}
+
+message ListScheduleVersionsRequest {}
+
+message ListScheduleVersionsResponse {
+  repeated ScheduleVersion versions = 1;
+}
+
+message ScheduleVersion {
+  FeedId feed_id = 1;
+  optional string hash = 2;
+  google.protobuf.Timestamp published_at = 3;
+  google.protobuf.Timestamp available_until = 4;
+  optional int32 projection_format = 5;
+  optional ProjectionState state = 6;
+  repeated ServiceDay days = 7;
+  optional CalendarIssue calendar_issue = 8;
+}
+
+message ServiceDay {
+  optional string date = 1;
+  optional int32 trips_count = 2;
+}
+
+message GetScheduleCatalogRequest {
+  FeedId feed_id = 1;
+  optional string hash = 2;
+}
+
+message GetScheduleCatalogResponse {
+  optional string hash = 1;
+  repeated CatalogLine lines = 2;
+  repeated CatalogStop stops = 3;
+  repeated CatalogService services = 4;
+}
+
+message CatalogLine {
+  optional string route_id = 1;
+  optional string line_number = 2;
+  optional int32 route_type = 3;
+}
+
+message CatalogStop {
+  optional string stop_id = 1;
+  optional string stop_code = 2;
+  optional string stop_name = 3;
+  optional string stop_desc = 4;
+  optional double latitude = 5;
+  optional double longitude = 6;
+}
+
+message CatalogService {
+  optional string service_id = 1;
+  repeated string dates = 2;
+}
+
+message GetLinePatternsRequest {
+  optional string hash = 1;
+  optional string route_id = 2;
+  repeated string service_ids = 3;
+  FeedId feed_id = 4;
+}
+
+message GetLinePatternsResponse {
+  optional string hash = 1;
+  optional string route_id = 2;
+  repeated LinePattern patterns = 3;
+}
+
+message LinePattern {
+  repeated PatternStop stops = 1;
+  optional string headsign = 2;
+  optional string shape_id = 3;
+  repeated PatternTrip trips = 4;
+}
+
+message PatternStop {
+  optional int32 stop_sequence = 1;
+  optional string stop_id = 2;
+  optional int32 pickup_type = 3;
+  optional int32 drop_off_type = 4;
+}
+
+message PatternTrip {
+  optional string trip_id = 1;
+  optional string service_id = 2;
+  repeated int32 arrival_seconds = 3;
+  repeated int32 departure_seconds = 4;
 }

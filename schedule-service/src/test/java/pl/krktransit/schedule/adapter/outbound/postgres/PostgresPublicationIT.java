@@ -3,6 +3,7 @@ package pl.krktransit.schedule.adapter.outbound.postgres;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static pl.krktransit.schedule.domain.schedule.BoardingType.REGULAR;
 
 import java.sql.SQLException;
 import java.time.Clock;
@@ -28,7 +29,9 @@ import pl.krktransit.schedule.domain.feed.FeedId;
 import pl.krktransit.schedule.domain.lineroute.RoutePoint;
 import pl.krktransit.schedule.domain.lineroute.RouteStop;
 import pl.krktransit.schedule.domain.lineroute.RouteVariant;
+import pl.krktransit.schedule.domain.schedule.CalendarIssue;
 import pl.krktransit.schedule.domain.schedule.Route;
+import pl.krktransit.schedule.domain.schedule.ScheduleCalendar;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 import pl.krktransit.schedule.domain.schedule.ShapePoint;
 import pl.krktransit.schedule.domain.schedule.Stop;
@@ -138,7 +141,7 @@ class PostgresPublicationIT {
             writer.writeStopTimes(receiver -> {
                 for (int sequence = 1; sequence <= 2_000; sequence++) {
                     receiver.accept(new StopTime(feed.scope("trip"), sequence, feed.scope("stop"),
-                            37_000 + sequence, 37_030 + sequence));
+                            37_000 + sequence, 37_030 + sequence, REGULAR, REGULAR));
                 }
                 throw original;
             });
@@ -320,15 +323,16 @@ class PostgresPublicationIT {
     private static void load(ScheduleWriter writer, FeedId feed, int seconds, boolean duplicateTrip) {
         loadTripMetadata(writer, feed, duplicateTrip);
         writer.writeStopTimes(receiver -> receiver.accept(
-                new StopTime(feed.scope("trip"), 4, feed.scope("stop"), seconds, seconds + 30)));
+                new StopTime(feed.scope("trip"), 4, feed.scope("stop"), seconds, seconds + 30, REGULAR, REGULAR)));
         writer.writeShapePoints(receiver -> {
             receiver.accept(new ShapePoint(feed.scope("shape"), 50.0, 19.0, 1));
             receiver.accept(new ShapePoint(feed.scope("shape"), 50.1, 19.1, 1));
         });
+        writer.writeCalendar(new ScheduleCalendar.Unavailable(CalendarIssue.MISSING_FILES));
     }
 
     private static void loadTripMetadata(ScheduleWriter writer, FeedId feed, boolean duplicateTrip) {
-        writer.writeRoutes(receiver -> receiver.accept(new Route(feed.scope("route"), "001")));
+        writer.writeRoutes(receiver -> receiver.accept(new Route(feed.scope("route"), "001", null)));
         writer.writeStops(receiver -> receiver.accept(
                 new Stop(feed.scope("stop"), "Dworzec, \"Główny\"", null, null, null, 19.9)));
         writer.writeTrips(receiver -> {
@@ -342,7 +346,7 @@ class PostgresPublicationIT {
     }
 
     private static void loadLine(ScheduleWriter writer, FeedId feed, String line, List<String> headsigns) {
-        writer.writeRoutes(receiver -> receiver.accept(new Route(feed.scope("route"), line)));
+        writer.writeRoutes(receiver -> receiver.accept(new Route(feed.scope("route"), line, null)));
         writer.writeStops(receiver -> {
             receiver.accept(new Stop(feed.scope("a"), "A", null, null, 50.0, 19.0));
             receiver.accept(new Stop(feed.scope("b"), "B", null, null, 50.1, 19.1));
@@ -355,14 +359,17 @@ class PostgresPublicationIT {
         });
         writer.writeStopTimes(receiver -> {
             for (int trip = 0; trip < headsigns.size(); trip++) {
-                receiver.accept(new StopTime(feed.scope("trip" + trip), 1, feed.scope("a"), 36_000, 36_000));
-                receiver.accept(new StopTime(feed.scope("trip" + trip), 2, feed.scope("b"), 36_060, 36_060));
+                receiver.accept(new StopTime(feed.scope("trip" + trip), 1, feed.scope("a"), 36_000, 36_000,
+                        REGULAR, REGULAR));
+                receiver.accept(new StopTime(feed.scope("trip" + trip), 2, feed.scope("b"), 36_060, 36_060,
+                        REGULAR, REGULAR));
             }
         });
         writer.writeShapePoints(receiver -> {
             receiver.accept(new ShapePoint(feed.scope("shape"), 50.0, 19.0, 1));
             receiver.accept(new ShapePoint(feed.scope("shape"), 50.1, 19.1, 2));
         });
+        writer.writeCalendar(new ScheduleCalendar.Unavailable(CalendarIssue.MISSING_FILES));
     }
 
     private static void awaitRelease(CountDownLatch release) {

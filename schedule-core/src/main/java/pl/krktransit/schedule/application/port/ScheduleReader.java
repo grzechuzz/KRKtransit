@@ -1,9 +1,12 @@
 package pl.krktransit.schedule.application.port;
 
 import java.util.List;
+import pl.krktransit.schedule.application.querying.ScheduleCatalog;
+import pl.krktransit.schedule.application.querying.ScheduleVersionSummary;
 import pl.krktransit.schedule.application.querying.ShapeContext;
 import pl.krktransit.schedule.application.querying.TripContext;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.linepattern.LinePattern;
 import pl.krktransit.schedule.domain.lineroute.RouteVariant;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 
@@ -12,4 +15,7 @@ public interface ScheduleReader {
     ScheduleHash currentHash(FeedId feed);
     TripContext tripContext(ScheduleHash hash, String tripId);
     ShapeContext shape(ScheduleHash hash, String shapeId);
+    List<ScheduleVersionSummary> availableVersions();
+    ScheduleCatalog catalog(FeedId feed, ScheduleHash hash);
+    List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds);
 }
