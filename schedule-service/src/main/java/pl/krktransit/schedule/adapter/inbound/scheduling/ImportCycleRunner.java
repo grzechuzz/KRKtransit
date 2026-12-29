@@ -15,6 +15,7 @@ public final class ImportCycleRunner implements AutoCloseable {
     private final List<FeedConfig> feeds;
     private final FeedDownloader downloader;
     private final ImportFeed importer;
+    private final RebuildOutdatedVersion rebuilder;
     private final SchedulePublication publication;
     private final int maxDownloads;
     private final int perHost;
@@ -23,7 +24,7 @@ public final class ImportCycleRunner implements AutoCloseable {
     private volatile Thread worker;
 
     public ImportCycleRunner(List<FeedConfig> feeds, FeedDownloader downloader, ImportFeed importer,
-                             SchedulePublication publication, int maxDownloads, int perHost) {
+                             RebuildOutdatedVersion rebuilder, SchedulePublication publication, int maxDownloads, int perHost) {
         if (maxDownloads < 1 || perHost < 1) throw new IllegalArgumentException("Download limits must be positive");
         if (feeds.stream().map(FeedConfig::id).distinct().count() != feeds.size()) {
             throw new IllegalArgumentException("Each configured feed identity must be unique");
@@ -31,6 +32,7 @@ public final class ImportCycleRunner implements AutoCloseable {
         this.feeds = List.copyOf(feeds);
         this.downloader = downloader;
         this.importer = importer;
+        this.rebuilder = rebuilder;
         this.publication = publication;
         this.maxDownloads = maxDownloads;
         this.perHost = perHost;
@@ -42,7 +44,9 @@ public final class ImportCycleRunner implements AutoCloseable {
         try {
             requireRunning();
             publication.registerFeeds(feeds.stream().map(FeedConfig::id).toList());
-            return importSources();
+            CycleResult result = importSources();
+            rebuildOutdatedVersions();
+            return result;
         } finally {
             worker = null;
             work.unlock();
@@ -78,6 +82,35 @@ public final class ImportCycleRunner implements AutoCloseable {
         if (failure.kind() == ImportFailure.Kind.CANCELLED) throw failure;
         LOG.log(System.Logger.Level.WARNING, "Feed " + feed.id() + " failed: " + failure.kind(), failure);
         return new CycleResult.FeedOutcome(feed.id(), null, failure);
+    }
+
+    private void rebuildOutdatedVersions() {
+        for (OutdatedVersion version : outdatedVersions()) {
+            requireRunning();
+            rebuildOne(version);
+        }
+    }
+
+    private List<OutdatedVersion> outdatedVersions() {
+        try {
+            return publication.outdatedVersions();
+        } catch (ImportFailure failure) {
+            if (failure.kind() == ImportFailure.Kind.CANCELLED) throw failure;
+            LOG.log(System.Logger.Level.WARNING, "Cannot list outdated versions: {0}", failure.kind());
+            return List.of();
+        }
+    }
+
+    private void rebuildOne(OutdatedVersion version) {
+        try {
+            PublicationOutcome result = rebuilder.execute(version);
+            LOG.log(System.Logger.Level.INFO, "Outdated version of feed {0}, hash {1}: {2}",
+                    version.feed(), version.hash().value(), result);
+        } catch (ImportFailure failure) {
+            if (failure.kind() == ImportFailure.Kind.CANCELLED) throw failure;
+            LOG.log(System.Logger.Level.WARNING, "Cannot rebuild feed {0}, hash {1}: {2}",
+                    version.feed(), version.hash().value(), failure.kind());
+        }
     }
 
     public long cleanExpired(int batchSize) {

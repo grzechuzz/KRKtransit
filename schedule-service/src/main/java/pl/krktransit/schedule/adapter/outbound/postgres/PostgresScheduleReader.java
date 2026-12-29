@@ -18,10 +18,13 @@ import javax.sql.DataSource;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.querying.GeometryPoint;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.ScheduleCatalog;
+import pl.krktransit.schedule.application.querying.ScheduleVersionSummary;
 import pl.krktransit.schedule.application.querying.ShapeContext;
 import pl.krktransit.schedule.application.querying.TripContext;
 import pl.krktransit.schedule.application.querying.TripStop;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.linepattern.LinePattern;
 import pl.krktransit.schedule.domain.lineroute.RoutePoint;
 import pl.krktransit.schedule.domain.lineroute.RouteStop;
 import pl.krktransit.schedule.domain.lineroute.RouteVariant;
@@ -88,10 +91,12 @@ public final class PostgresScheduleReader implements ScheduleReader {
 
     private final DataSource source;
     private final Clock clock;
+    private final PostgresProjectionReader projections;
 
     public PostgresScheduleReader(DataSource source, Clock clock) {
         this.source = source;
         this.clock = clock;
+        this.projections = new PostgresProjectionReader(source, clock, RETENTION);
     }
 
     @Override
@@ -353,6 +358,21 @@ public final class PostgresScheduleReader implements ScheduleReader {
                 }
             }
         }
+    }
+
+    @Override
+    public List<ScheduleVersionSummary> availableVersions() {
+        return projections.availableVersions();
+    }
+
+    @Override
+    public ScheduleCatalog catalog(FeedId feed, ScheduleHash hash) {
+        return projections.catalog(feed, hash);
+    }
+
+    @Override
+    public List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds) {
+        return projections.linePatterns(feed, hash, routeId, serviceIds);
     }
 
     private static LookupFailure entityMissing(String message) {

@@ -25,7 +25,7 @@ import pl.krktransit.schedule.domain.feed.FeedId;
 
 public final class StreamingGtfsParser implements FeedParser {
     private static final long DEFAULT_MAX_BYTES = 8L * 1024 * 1024 * 1024;
-    private static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
+    static final CSVFormat FORMAT = CSVFormat.DEFAULT.builder()
             .setHeader().setSkipHeaderRecord(true).setAllowMissingColumnNames(true)
             .setDuplicateHeaderMode(DuplicateHeaderMode.ALLOW_ALL).get();
     private final long maxUncompressedBytes;
@@ -42,22 +42,31 @@ public final class StreamingGtfsParser implements FeedParser {
         var budget = new ReadBudget(maxUncompressedBytes);
         try (var zip = new ZipFile(path.toFile(), StandardCharsets.UTF_8)) {
             requireFiles(zip);
+            var calendar = new GtfsCalendarReader(zip, budget).read();
             writeTables(feed, zip, budget, writer);
+            writer.writeCalendar(calendar);
         } catch (IOException | UncheckedIOException failure) {
             throw new ImportFailure(ImportFailure.Kind.VALIDATION, "Cannot parse GTFS ZIP: " + failure.getMessage(), failure);
         }
     }
 
     private void writeTables(FeedId feed, ZipFile zip, ReadBudget budget, ScheduleWriter writer) {
-        writer.writeRoutes(rows -> readTable(zip, GtfsTable.ROUTES, feed, budget, GtfsRow::route, rows));
-        writer.writeStops(rows -> readTable(zip, GtfsTable.STOPS, feed, budget, GtfsRow::stop, rows));
-        writer.writeTrips(rows -> readTable(zip, GtfsTable.TRIPS, feed, budget, GtfsRow::trip, rows));
-        writer.writeStopTimes(rows -> readTable(zip, GtfsTable.STOP_TIMES, feed, budget, GtfsRow::stopTime, rows));
-        writer.writeShapePoints(rows -> readTable(zip, GtfsTable.SHAPES, feed, budget, GtfsRow::shapePoint, rows));
+        var rejected = new RejectedValues();
+        writer.writeRoutes(rows -> readTable(zip, GtfsTable.ROUTES, feed, budget, rejected,
+                GtfsRow::route, rows));
+        writer.writeStops(rows -> readTable(zip, GtfsTable.STOPS, feed, budget, rejected,
+                GtfsRow::stop, rows));
+        writer.writeTrips(rows -> readTable(zip, GtfsTable.TRIPS, feed, budget, rejected,
+                GtfsRow::trip, rows));
+        writer.writeStopTimes(rows -> readTable(zip, GtfsTable.STOP_TIMES, feed, budget, rejected,
+                GtfsRow::stopTime, rows));
+        writer.writeShapePoints(rows -> readTable(zip, GtfsTable.SHAPES, feed, budget, rejected,
+                GtfsRow::shapePoint, rows));
     }
 
     private void requireFiles(ZipFile zip) {
         for (var table : GtfsTable.values()) {
+            if (!table.requiresFile()) continue;
             ZipEntry entry = zip.getEntry(table.filename());
             if (entry == null || entry.isDirectory()) {
                 throw new ImportFailure(ImportFailure.Kind.VALIDATION, "Missing GTFS file: " + table.filename());
@@ -65,34 +74,35 @@ public final class StreamingGtfsParser implements FeedParser {
         }
     }
 
-    private <T> void readTable(ZipFile zip, GtfsTable table, FeedId feed, ReadBudget budget,
+    private <T> void readTable(ZipFile zip, GtfsTable table, FeedId feed, ReadBudget budget, RejectedValues rejected,
                               Function<GtfsRow, T> mapper, Consumer<? super T> receiver) {
         checkCancellation();
-        try (var reader = reader(zip, table, budget); var csv = FORMAT.parse(reader)) {
+        try (var reader = decode(open(zip, zip.getEntry(table.filename()), budget)); var csv = FORMAT.parse(reader)) {
             requireHeaders(table, csv);
-            long rows = emitRows(csv, table, feed, mapper, receiver);
+            long rows = emitRows(csv, table, feed, rejected, mapper, receiver);
             if (rows == 0 && table.requiresRows()) {
                 throw new ImportFailure(ImportFailure.Kind.VALIDATION, table.filename() + " must contain data rows");
             }
+            rejected.report(feed, table);
         } catch (IOException | UncheckedIOException failure) {
             throw new ImportFailure(ImportFailure.Kind.VALIDATION,
                     "Cannot parse " + table.filename() + ": " + failure.getMessage(), failure);
         }
     }
 
-    private <T> long emitRows(CSVParser csv, GtfsTable table, FeedId feed,
+    private <T> long emitRows(CSVParser csv, GtfsTable table, FeedId feed, RejectedValues rejected,
                              Function<GtfsRow, T> mapper, Consumer<? super T> receiver) {
         long count = 0;
         for (var record : csv) {
             checkCancellation();
-            receiver.accept(mapper.apply(new GtfsRow(feed, table, record)));
+            receiver.accept(mapper.apply(new GtfsRow(feed, table, record, rejected)));
             count++;
         }
         return count;
     }
 
     private void requireHeaders(GtfsTable table, CSVParser csv) {
-        for (String column : table.headers()) {
+        for (String column : table.requiredColumns()) {
             if (!csv.getHeaderMap().containsKey(column)) {
                 throw new ImportFailure(ImportFailure.Kind.VALIDATION,
                         table.filename() + " is missing required column: " + column);
@@ -100,30 +110,33 @@ public final class StreamingGtfsParser implements FeedParser {
         }
     }
 
-    private Reader reader(ZipFile zip, GtfsTable table, ReadBudget budget) throws IOException {
-        var entry = zip.getEntry(table.filename());
-        var verified = ChecksumInputStream.builder().setInputStream(zip.getInputStream(entry))
-                .setChecksum(new CRC32()).setExpectedChecksumValue(entry.getCrc()).get();
-        var input = new PushbackInputStream(budget.wrap(verified), 3);
+    static Reader decode(InputStream source) throws IOException {
+        var input = new PushbackInputStream(source, 3);
         byte[] prefix = input.readNBytes(3);
         if (!isBom(prefix)) input.unread(prefix);
         return new InputStreamReader(input, StandardCharsets.UTF_8.newDecoder());
     }
 
-    private boolean isBom(byte[] prefix) {
+    static InputStream open(ZipFile zip, ZipEntry entry, ReadBudget budget) throws IOException {
+        var verified = ChecksumInputStream.builder().setInputStream(zip.getInputStream(entry))
+                .setChecksum(new CRC32()).setExpectedChecksumValue(entry.getCrc()).get();
+        return budget.wrap(verified);
+    }
+
+    private static boolean isBom(byte[] prefix) {
         return prefix.length == 3 && prefix[0] == (byte) 0xef && prefix[1] == (byte) 0xbb && prefix[2] == (byte) 0xbf;
     }
 
-    private static void checkCancellation() {
+    static void checkCancellation() {
         if (Thread.currentThread().isInterrupted()) {
             throw new ImportFailure(ImportFailure.Kind.CANCELLED, "GTFS parsing interrupted");
         }
     }
 
-    private static final class ReadBudget {
+    static final class ReadBudget {
         private long remaining;
 
-        private ReadBudget(long limit) { remaining = limit; }
+        ReadBudget(long limit) { remaining = limit; }
 
         private void consume(int bytes) throws IOException {
             if (bytes <= 0) return;

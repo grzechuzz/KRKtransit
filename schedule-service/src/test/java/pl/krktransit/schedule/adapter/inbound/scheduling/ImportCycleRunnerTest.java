@@ -11,10 +11,14 @@ import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.*;
+import java.text.MessageFormat;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -35,8 +39,8 @@ class ImportCycleRunnerTest {
             await(arrivals);
             return downloaded(config);
         };
-        var importer = new ImportFeed(store, ignored -> {}, (id, zip, sink) -> {});
-        try (var runner = new ImportCycleRunner(feeds, downloader, importer, store, 3, 3)) {
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        try (var runner = new ImportCycleRunner(feeds, downloader, importer, rebuilder(store), store, 3, 3)) {
             assertTrue(runner.runCycle().allOk());
             assertTrue(runner.runCycle().allOk());
         }
@@ -53,8 +57,8 @@ class ImportCycleRunnerTest {
             }
             return downloaded(config);
         };
-        var importer = new ImportFeed(store, ignored -> {}, (id, zip, sink) -> {});
-        try (var runner = new ImportCycleRunner(feeds, downloader, importer, store, 3, 3)) {
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        try (var runner = new ImportCycleRunner(feeds, downloader, importer, rebuilder(store), store, 3, 3)) {
             var result = runner.runCycle();
             assertFalse(result.allOk());
             assertEquals(2, result.successfulFeeds());
@@ -72,10 +76,10 @@ class ImportCycleRunnerTest {
             await(arrivals);
             return downloaded(config);
         };
-        var importer = new ImportFeed(store, ignored -> {}, (id, zip, sink) -> {
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {
             throw new IllegalStateException("programming error");
         });
-        try (var runner = new ImportCycleRunner(feeds, downloader, importer, store, 3, 3)) {
+        try (var runner = new ImportCycleRunner(feeds, downloader, importer, rebuilder(store), store, 3, 3)) {
             assertThrows(IllegalStateException.class, runner::runCycle);
         }
         try (var files = Files.list(temporary)) { assertEquals(0, files.count()); }
@@ -98,8 +102,8 @@ class ImportCycleRunnerTest {
                 throw new ImportFailure(ImportFailure.Kind.CANCELLED, "interrupted", failure);
             }
         };
-        var importer = new ImportFeed(store, ignored -> {}, (id, zip, sink) -> {});
-        var runner = new ImportCycleRunner(List.of(feeds.getFirst()), downloader, importer, store, 1, 1);
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        var runner = new ImportCycleRunner(List.of(feeds.getFirst()), downloader, importer, rebuilder(store), store, 1, 1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             try {
                 var running = executor.submit(runner::runCycle);
@@ -115,6 +119,115 @@ class ImportCycleRunnerTest {
                 runner.close();
             }
         }
+    }
+
+    @Test
+    void oneFailedRebuildDoesNotStopTheNext() {
+        var missing = outdated("mpk", "b");
+        var damaged = outdated("mobilis", "c");
+        var intact = outdated("tram", "d");
+        var store = new FakePublication(missing, damaged, intact);
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        var rebuilder = new RebuildOutdatedVersion(store, new ArchivedCopies(damaged, intact), (id, zip, sink) -> {
+            assertDownloadsRemoved();
+            if (id.equals(damaged.feed())) {
+                throw new ImportFailure(ImportFailure.Kind.VALIDATION, "Cannot parse value from the file");
+            }
+        });
+        try (var runner = new ImportCycleRunner(feeds, this::downloaded, importer, rebuilder, store, 3, 3)) {
+            var warnings = warningsOf(() -> {
+                var result = runner.runCycle();
+                assertTrue(result.allOk());
+                assertEquals(3, result.outcomes().size());
+            });
+            assertEquals(List.of(intact), store.rebuilt);
+            assertEquals(List.of(
+                    "Cannot rebuild feed krakow:mpk, hash " + missing.hash().value() + ": ARCHIVE",
+                    "Cannot rebuild feed krakow:mobilis, hash " + damaged.hash().value() + ": VALIDATION"), warnings);
+            assertTrue(runner.runCycle().allOk());
+            assertEquals(List.of(intact, intact), store.rebuilt);
+        }
+    }
+
+    @Test
+    void shutdownEndsTheBackfillLoopImmediately() throws Exception {
+        var first = outdated("mpk", "b");
+        var second = outdated("mobilis", "c");
+        var store = new FakePublication(first, second);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        var rebuilder = new RebuildOutdatedVersion(store, new ArchivedCopies(first, second), (id, zip, sink) -> {
+            started.countDown();
+            try { assertTrue(release.await(10, TimeUnit.SECONDS), "Shutdown must interrupt the rebuild"); }
+            catch (InterruptedException failure) { Thread.currentThread().interrupt(); }
+        });
+        var runner = new ImportCycleRunner(feeds, this::downloaded, importer, rebuilder, store, 3, 3);
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                var running = executor.submit(runner::runCycle);
+                assertTrue(started.await(3, TimeUnit.SECONDS));
+                assertTrue(runner.runCycle().skipped());
+                runner.close();
+                var failure = assertThrows(ExecutionException.class, () -> running.get(3, TimeUnit.SECONDS));
+                assertEquals(ImportFailure.Kind.CANCELLED,
+                        assertInstanceOf(ImportFailure.class, failure.getCause()).kind());
+                assertEquals(List.of(first), store.rebuilt);
+            } finally {
+                release.countDown();
+                runner.close();
+            }
+        }
+    }
+
+    @Test
+    void unreadableVersionListKeepsTheImportResult() {
+        var store = new FakePublication() {
+            @Override public List<OutdatedVersion> outdatedVersions() {
+                throw new ImportFailure(ImportFailure.Kind.PERSISTENCE, "Schedule database failed");
+            }
+        };
+        var importer = new ImportFeed(store, new FakeArchive(), (id, zip, sink) -> {});
+        try (var runner = new ImportCycleRunner(feeds, this::downloaded, importer, rebuilder(store), store, 3, 3)) {
+            var warnings = warningsOf(() -> {
+                var result = runner.runCycle();
+                assertTrue(result.allOk());
+                assertEquals(3, result.successfulFeeds());
+            });
+            assertEquals(List.of("Cannot list outdated versions: PERSISTENCE"), warnings);
+            assertEquals(feeds.stream().map(FeedConfig::id).toList(), store.published);
+        }
+    }
+
+    private static RebuildOutdatedVersion rebuilder(SchedulePublication store) {
+        return new RebuildOutdatedVersion(store, new ArchivedCopies(), (id, zip, sink) -> {});
+    }
+
+    private static OutdatedVersion outdated(String source, String digit) {
+        return new OutdatedVersion(feed(source).id(), new ScheduleHash(digit.repeat(64)));
+    }
+
+    private void assertDownloadsRemoved() {
+        try (var files = Files.list(temporary)) { assertEquals(0, files.count()); }
+        catch (IOException failure) { throw new AssertionError(failure); }
+    }
+
+    private static List<String> warningsOf(Runnable cycle) {
+        var messages = new ArrayList<String>();
+        var handler = new Handler() {
+            @Override public void publish(LogRecord record) {
+                if (record.getLevel() != java.util.logging.Level.WARNING) return;
+                assertNull(record.getThrown());
+                messages.add(MessageFormat.format(record.getMessage(), record.getParameters()));
+            }
+            @Override public void flush() {}
+            @Override public void close() {}
+        };
+        var logger = Logger.getLogger(ImportCycleRunner.class.getName());
+        logger.addHandler(handler);
+        try { cycle.run(); }
+        finally { logger.removeHandler(handler); }
+        return messages;
     }
 
     private DownloadedFeed downloaded(FeedConfig config) {
@@ -133,14 +246,41 @@ class ImportCycleRunnerTest {
         catch (InterruptedException failure) { Thread.currentThread().interrupt(); throw new AssertionError(failure); }
     }
 
-    private static final class FakePublication implements SchedulePublication {
+    private static final class FakeArchive implements ArchiveStore {
+        public void keep(DownloadedFeed download) {}
+        public Path verifiedCopy(ScheduleHash hash) { return fail("import must not read archived copies"); }
+    }
+
+    private static final class ArchivedCopies implements ArchiveStore {
+        private final Set<ScheduleHash> hashes = new HashSet<>();
+        ArchivedCopies(OutdatedVersion... versions) {
+            for (var version : versions) hashes.add(version.hash());
+        }
+        public void keep(DownloadedFeed download) { fail("backfill must not write to the archive"); }
+        public Path verifiedCopy(ScheduleHash hash) {
+            if (hashes.contains(hash)) return Path.of(hash.value() + ".zip");
+            throw new ImportFailure(ImportFailure.Kind.ARCHIVE, "Cannot read archived ZIP");
+        }
+    }
+
+    private static class FakePublication implements SchedulePublication {
         final List<FeedId> published = new ArrayList<>();
+        final List<OutdatedVersion> rebuilt = new ArrayList<>();
+        private final List<OutdatedVersion> outdated;
+        FakePublication(OutdatedVersion... outdated) { this.outdated = List.of(outdated); }
         public void registerFeeds(Collection<FeedId> ids) {}
-        public Optional<ScheduleHash> currentHash(FeedId feed) { return Optional.empty(); }
+        public boolean isUpToDate(FeedId feed, ScheduleHash hash) { return false; }
         public PublicationOutcome publish(FeedId feed, ScheduleHash hash, Consumer<ScheduleWriter> load) {
             load.accept(null);
             published.add(feed);
             return PublicationOutcome.PUBLISHED;
+        }
+        public List<OutdatedVersion> outdatedVersions() { return outdated; }
+        public PublicationOutcome rebuild(OutdatedVersion version, Consumer<ScheduleWriter> load) {
+            assertTrue(outdated.contains(version), "import must not rebuild archived versions");
+            load.accept(null);
+            rebuilt.add(version);
+            return PublicationOutcome.REBUILT;
         }
         public long purgeExpired(int size) { return 0; }
     }

@@ -33,6 +33,15 @@ public final class GtfsFixtures {
         return tables;
     }
 
+    public static Map<String, String> tablesWithCalendar(String arrival) {
+        var tables = tables(arrival);
+        tables.put("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,"
+                + "start_date,end_date\nweekday,1,1,1,1,1,0,0,20261005,20261011\n");
+        tables.put("calendar_dates.txt", "service_id,date,exception_type\n"
+                + "weekday,20261007,2\nweekday,20261010,1\n");
+        return tables;
+    }
+
     public static byte[] valid(String arrival) { return zip(tables(arrival)); }
 
     public static Map<String, String> lineRoutes() {

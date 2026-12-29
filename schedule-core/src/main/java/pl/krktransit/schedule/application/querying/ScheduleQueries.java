@@ -3,6 +3,7 @@ package pl.krktransit.schedule.application.querying;
 import java.util.List;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.linepattern.LinePattern;
 import pl.krktransit.schedule.domain.lineroute.LineDirection;
 import pl.krktransit.schedule.domain.lineroute.LineDirections;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
@@ -27,6 +28,17 @@ public final class ScheduleQueries {
 
     public ShapeContext getShape(String hash, String shapeId) {
         return reader.shape(new ScheduleHash(hash), requiredId(shapeId));
+    }
+
+    public List<ScheduleVersionSummary> listVersions() { return reader.availableVersions(); }
+
+    public ScheduleCatalog getCatalog(FeedId feed, String hash) {
+        return reader.catalog(feed, new ScheduleHash(hash));
+    }
+
+    public List<LinePattern> getLinePatterns(FeedId feed, String hash, String routeId, List<String> serviceIds) {
+        return reader.linePatterns(feed, new ScheduleHash(hash), requiredId(routeId),
+                serviceIds.stream().map(this::requiredId).toList());
     }
 
     private String requiredId(String id) {

@@ -5,6 +5,8 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.Test;
 
+import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
+import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.name;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.*;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,5 +39,11 @@ class ArchitectureTest {
         }
         slices().matching("pl.krktransit.schedule.adapter.outbound.(*)..")
                 .should().notDependOnEachOther().check(PRODUCTION);
+    }
+
+    @Test
+    void scheduleSqlUsesOnlyPreparedStatements() {
+        noClasses().that().resideInAPackage("..adapter.outbound.postgres..")
+                .should().callMethodWhere(target(name("createStatement"))).check(PRODUCTION);
     }
 }

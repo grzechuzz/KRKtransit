@@ -50,12 +50,12 @@ class PostgresScheduleWriterTest {
         writer.writeRoutes(receiver -> {
             invocations.incrementAndGet();
             assertThat(Thread.currentThread()).isSameAs(caller);
-            receiver.accept(new Route("krakow:mpk:001", "01"));
+            receiver.accept(new Route("krakow:mpk:001", "01", null));
             verifyNoBytesSentYet();
         });
 
         assertThat(invocations).hasValue(1);
-        byte[] expected = CopyCsvEncoder.encode(7L, "krakow:mpk:001", "01");
+        byte[] expected = CopyCsvEncoder.encode(7L, "krakow:mpk:001", "01", null);
         var captured = ArgumentCaptor.forClass(byte[].class);
         var order = inOrder(copy);
         order.verify(copy).writeToCopy(captured.capture(), eq(0), eq(expected.length));
@@ -105,7 +105,7 @@ class PostgresScheduleWriterTest {
         var escaped = new AtomicReference<Consumer<? super Route>>();
         writer.writeRoutes(escaped::set);
 
-        assertThatThrownBy(() -> escaped.get().accept(new Route("krakow:mpk:001", "01")))
+        assertThatThrownBy(() -> escaped.get().accept(new Route("krakow:mpk:001", "01", null)))
                 .isInstanceOf(IllegalStateException.class);
 
         verify(copy, never()).writeToCopy(any(), anyInt(), anyInt());
@@ -113,7 +113,7 @@ class PostgresScheduleWriterTest {
     }
 
     private Route largeRoute() {
-        return new Route("krakow:mpk:001", "A".repeat(70_000));
+        return new Route("krakow:mpk:001", "A".repeat(70_000), null);
     }
 
     private void verifyNoBytesSentYet() {
