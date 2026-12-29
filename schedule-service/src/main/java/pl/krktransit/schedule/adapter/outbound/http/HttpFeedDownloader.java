@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import pl.krktransit.schedule.adapter.outbound.http.exception.DownloadLimitExceeded;
 import pl.krktransit.schedule.adapter.outbound.http.exception.DownloadWriteFailure;
 import pl.krktransit.schedule.adapter.outbound.http.exception.RetryableDownloadFailure;
@@ -90,6 +92,7 @@ public final class HttpFeedDownloader implements FeedDownloader {
         try (var body = new LimitedBodyHandler(path, maxDownloadBytes)) {
             HttpResponse<Path> response = fetch(feed, body);
             requireSuccess(response);
+            requireUsableZip(path);
             var downloaded = new DownloadedFeed(path, hash(path));
             claimed = true;
             return downloaded;
@@ -135,6 +138,22 @@ public final class HttpFeedDownloader implements FeedDownloader {
             throw new RetryableDownloadFailure("HTTP " + status, null, response.headers());
         }
         throw new ImportFailure(ImportFailure.Kind.DOWNLOAD, "Feed download returned HTTP " + status);
+    }
+
+    private void requireUsableZip(Path path) throws RetryableDownloadFailure {
+        if (countZipEntries(path) == 0) {
+            throw new RetryableDownloadFailure("Downloaded ZIP has no entries", null, NO_HEADERS);
+        }
+    }
+
+    private int countZipEntries(Path path) throws RetryableDownloadFailure {
+        try (var zip = new ZipFile(path.toFile())) {
+            return zip.size();
+        } catch (ZipException failure) {
+            throw new RetryableDownloadFailure("Downloaded content is not a ZIP", failure, NO_HEADERS);
+        } catch (IOException failure) {
+            throw new ImportFailure(ImportFailure.Kind.DOWNLOAD, "Cannot open downloaded ZIP", failure);
+        }
     }
 
     private Path createTemporary() {
