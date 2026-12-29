@@ -55,8 +55,8 @@ final class GtfsRow {
     }
 
     private Integer routeType() {
-        String value = nullableText("route_type");
-        if (value == null) return null;
+        String value = strippedText("route_type");
+        if (value.isEmpty()) return null;
         Integer type = nullableInteger(value);
         if (type != null && type >= 0 && type <= Short.MAX_VALUE) return type;
         rejected.add("route_type");
@@ -64,8 +64,8 @@ final class GtfsRow {
     }
 
     private BoardingType boarding(String column) {
-        String value = nullableText(column);
-        if (value == null) return BoardingType.REGULAR;
+        String value = strippedText(column);
+        if (value.isEmpty()) return BoardingType.REGULAR;
         Integer code = nullableInteger(value);
         BoardingType type = code == null ? BoardingType.UNAVAILABLE : BoardingType.of(code);
         if (code == null || type.code() != code) rejected.add(column);
@@ -74,7 +74,7 @@ final class GtfsRow {
 
     private static Integer nullableInteger(String value) {
         try {
-            return Integer.valueOf(value.strip());
+            return Integer.valueOf(value);
         } catch (NumberFormatException failure) {
             return null;
         }
@@ -103,6 +103,11 @@ final class GtfsRow {
     private String nullableText(String column) {
         String value = text(column);
         return value == null || value.isEmpty() ? null : value;
+    }
+
+    private String strippedText(String column) {
+        String value = text(column);
+        return value == null ? "" : value.strip();
     }
 
     private int integer(String column) {

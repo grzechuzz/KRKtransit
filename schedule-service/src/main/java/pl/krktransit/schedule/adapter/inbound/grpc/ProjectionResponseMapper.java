@@ -73,6 +73,7 @@ final class ProjectionResponseMapper {
             case CONFLICTING_ENTRIES -> CalendarIssue.CALENDAR_ISSUE_CONFLICTING_ENTRIES;
             case RANGE_TOO_LONG -> CalendarIssue.CALENDAR_ISSUE_RANGE_TOO_LONG;
             case NO_DATES -> CalendarIssue.CALENDAR_ISSUE_NO_DATES;
+            case TOO_MANY_SERVICE_DAYS -> CalendarIssue.CALENDAR_ISSUE_TOO_MANY_SERVICE_DAYS;
         };
     }
 

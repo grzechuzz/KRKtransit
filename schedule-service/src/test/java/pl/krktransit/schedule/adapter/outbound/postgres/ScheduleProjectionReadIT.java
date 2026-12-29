@@ -323,7 +323,7 @@ class ScheduleProjectionReadIT {
     }
 
     @Test
-    void wideHeadsignIsReadInSmallBatches() {
+    void wideHeadsignIsSentOncePerTrip() {
         FeedId feed = uniqueFeed();
         publishTrips(feed, "x".repeat(2_000_000), 500, "trip");
         var observed = ObservedDataSource.countingRows(source);
@@ -332,8 +332,7 @@ class ScheduleProjectionReadIT {
 
         assertThat(patterns).singleElement().satisfies(pattern -> assertThat(pattern.stops()).hasSize(500));
         assertThat(observed.batchSizes()).hasSize(2);
-        assertThat(observed.batchSizes().getLast()).hasSizeGreaterThan(100)
-                .allSatisfy(rows -> assertThat(rows).isLessThanOrEqualTo(3));
+        assertThat(observed.readBytes()).isBetween(2_000_000L, 2_100_000L);
         assertThat(observed.largestUnbatchedRead()).isLessThanOrEqualTo(1);
     }
 
@@ -393,8 +392,12 @@ class ScheduleProjectionReadIT {
         FeedId feed = uniqueFeed();
         publishTrips(feed, "x".repeat(3_000_000), 2, "first", "second", "third");
 
-        assertThat(tripIds(reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE)))
-                .containsExactly("first", "second", "third");
+        var observed = ObservedDataSource.countingRows(source);
+
+        var patterns = new PostgresScheduleReader(observed, CLOCK).linePatterns(feed, FIRST, "line", EVERY_SERVICE);
+
+        assertThat(tripIds(patterns)).containsExactly("first", "second", "third");
+        assertThat(observed.batchSizes().getLast()).startsWith(3, 3);
     }
 
     private static void assertStopsEarly(int allRows, Clock clock, Consumer<ScheduleReader> read) {

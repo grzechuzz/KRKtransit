@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
 
@@ -22,6 +23,7 @@ public final class ObservedDataSource extends DelegatingDataSource {
     private final int pausedRow;
     private final AtomicInteger preparedStatements = new AtomicInteger();
     private final AtomicInteger readRows = new AtomicInteger();
+    private final AtomicLong readBytes = new AtomicLong();
     private final AtomicInteger largestUnbatchedRead = new AtomicInteger();
     private final List<List<Integer>> batchSizes = new CopyOnWriteArrayList<>();
     private final CountDownLatch paused = new CountDownLatch(1);
@@ -57,6 +59,10 @@ public final class ObservedDataSource extends DelegatingDataSource {
         return readRows.get();
     }
 
+    public long readBytes() {
+        return readBytes.get();
+    }
+
     public int largestUnbatchedRead() {
         return largestUnbatchedRead.get();
     }
@@ -89,11 +95,21 @@ public final class ObservedDataSource extends DelegatingDataSource {
             var result = invoke(rows, called, values);
             if (called.getName().equals("setFetchSize")) sizes.add(rows.getFetchSize());
             if (called.getName().equals("next") && Boolean.TRUE.equals(result)) {
+                readBytes.addAndGet(rowBytes(rows));
                 if (!batched) largestUnbatchedRead.accumulateAndGet(unbatchedRows.incrementAndGet(), Math::max);
                 if (readRows.incrementAndGet() == pausedRow) pause();
             }
             return result;
         });
+    }
+
+    private static long rowBytes(ResultSet rows) throws SQLException {
+        long bytes = 0;
+        for (int column = 1; column <= rows.getMetaData().getColumnCount(); column++) {
+            byte[] value = rows.getBytes(column);
+            if (value != null) bytes += value.length;
+        }
+        return bytes;
     }
 
     private static <T> T proxy(Class<T> type, Interception interception) {

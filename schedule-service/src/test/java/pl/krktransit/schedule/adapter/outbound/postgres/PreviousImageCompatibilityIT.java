@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -26,6 +27,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import pl.krktransit.schedule.adapter.inbound.scheduling.CycleResult;
 import pl.krktransit.schedule.adapter.inbound.scheduling.ImportCycleRunner;
 import pl.krktransit.schedule.adapter.outbound.gtfscsv.StreamingGtfsParser;
+import pl.krktransit.schedule.application.importing.OutdatedVersion;
 import pl.krktransit.schedule.application.importing.PublicationOutcome;
 import pl.krktransit.schedule.bootstrap.MigrationCommand;
 import pl.krktransit.schedule.contracts.v1.GetCurrentHashRequest;
@@ -36,6 +38,8 @@ import pl.krktransit.schedule.contracts.v1.ListScheduleVersionsRequest;
 import pl.krktransit.schedule.contracts.v1.ScheduleServiceGrpc.ScheduleServiceBlockingStub;
 import pl.krktransit.schedule.contracts.v1.ScheduleVersion;
 import pl.krktransit.schedule.domain.feed.FeedId;
+import pl.krktransit.schedule.domain.lineroute.LineDirection;
+import pl.krktransit.schedule.domain.lineroute.LineDirections;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 import pl.krktransit.schedule.support.GtfsFixtures;
 import pl.krktransit.schedule.support.LiveScheduleApplication;
@@ -138,6 +142,37 @@ class PreviousImageCompatibilityIT {
                     version -> assertThat(version.getProjectionFormat()).isEqualTo(1));
             assertThat(answers(client, bus, otherBus)).isEqualTo(before);
         }
+    }
+
+    @Test
+    void lineGeometryStaysTheSameAfterEachFeedIsRebuilt() throws Exception {
+        var shared = GtfsFixtures.lineRoutes();
+        byte[] bus = GtfsFixtures.zip(shared);
+        shared.replaceAll((file, content) -> content.replace("19.0", "19.1"));
+        byte[] otherBus = GtfsFixtures.zip(shared);
+        publishWithPreviousImage("mpk", bus, NOW.minus(Duration.ofHours(2)));
+        publishWithPreviousImage("mobilis", otherBus, NOW.minus(Duration.ofHours(1)));
+        var before = lineDirections();
+        assertThat(before).isNotEmpty();
+
+        rebuild("mpk", bus);
+        assertThat(lineDirections()).isEqualTo(before);
+
+        rebuild("mobilis", otherBus);
+        assertThat(lineDirections()).isEqualTo(before);
+    }
+
+    private static List<LineDirection> lineDirections() {
+        return LineDirections.from(new PostgresScheduleReader(source, Clock.systemUTC()).lineRouteVariants("198"));
+    }
+
+    private void rebuild(String feedSource, byte[] zip) {
+        var feed = new FeedId("krakow", feedSource);
+        var version = new OutdatedVersion(feed, new ScheduleHash(GtfsFixtures.hash(zip)));
+        Path archived = temporary.resolve("archives").resolve(GtfsFixtures.hash(zip) + ".zip");
+        assertThat(new PostgresSchedulePublication(source, Clock.systemUTC()).rebuild(version,
+                writer -> new StreamingGtfsParser(1024 * 1024).parse(feed, archived, writer)))
+                .isEqualTo(PublicationOutcome.REBUILT);
     }
 
     private static List<MessageLite> answers(LiveClient client, byte[] bus, byte[] otherBus) {

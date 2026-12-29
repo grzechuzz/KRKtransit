@@ -60,6 +60,15 @@ class VersionBackfillIT {
             + "(SELECT count(*) FROM gtfs_schedule.schedule_days d WHERE d.version_key = v.version_key) || ' days') "
             + "FROM gtfs_schedule.schedule_versions v JOIN gtfs_schedule.feeds f ON f.feed_key = v.feed_key "
             + "ORDER BY v.version_key";
+    private static final String EXPIRED_ROWS_SQL = "WITH expired AS (SELECT version_key "
+            + "FROM gtfs_schedule.schedule_versions WHERE superseded_at IS NOT NULL) SELECT "
+            + "(SELECT count(*) FROM gtfs_schedule.stop_times JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM gtfs_schedule.shape_points JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM gtfs_schedule.trips JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM gtfs_schedule.stops JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM gtfs_schedule.routes JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM gtfs_schedule.service_days JOIN expired USING (version_key)) "
+            + "+ (SELECT count(*) FROM expired)";
     private static final String WAITING_FOR_WRITE_LOCK_SQL = "SELECT 1 FROM pg_locks "
             + "WHERE locktype = 'advisory' AND classid = ? AND objid = ? AND NOT granted";
 
@@ -107,6 +116,15 @@ class VersionBackfillIT {
 
         backfillAt(3, (feed, zip, writer) -> { throw new AssertionError("Nothing is left to rebuild"); });
         assertThat(versions()).isEqualTo(rebuilt);
+    }
+
+    @Test
+    void cleanupRemovesServiceDaysInBatches() throws SQLException {
+        published(FIRST, SECOND);
+        long expected = count(EXPIRED_ROWS_SQL);
+
+        assertThat(publicationAt(25).purgeExpired(2)).isEqualTo(expected);
+        assertThat(versions()).containsExactly(hash(SECOND) + "|1|17 13:00|none|none|current|7 days");
     }
 
     @Test
@@ -305,6 +323,14 @@ class VersionBackfillIT {
     private static void execute(String sql) throws SQLException {
         try (var connection = source.getConnection(); var statement = connection.createStatement()) {
             statement.execute(sql);
+        }
+    }
+
+    private static long count(String sql) throws SQLException {
+        try (var connection = source.getConnection(); var statement = connection.prepareStatement(sql);
+             var result = statement.executeQuery()) {
+            result.next();
+            return result.getLong(1);
         }
     }
 

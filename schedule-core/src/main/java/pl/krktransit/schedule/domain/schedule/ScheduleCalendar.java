@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 public sealed interface ScheduleCalendar {
     int MAX_RANGE_DAYS = 800;
+    int MAX_SERVICE_DAYS = 100_000;
 
     static ScheduleCalendar of(Collection<WeeklyService> weekly, Collection<ServiceDateException> exceptions) {
         Map<String, WeeklyService> rules = new HashMap<>();
@@ -29,7 +30,8 @@ public sealed interface ScheduleCalendar {
         if (ChronoUnit.DAYS.between(first, last) >= MAX_RANGE_DAYS) {
             return new Unavailable(CalendarIssue.RANGE_TOO_LONG);
         }
-        return new Available(rules, added, removed, first, last);
+        var calendar = new Available(rules, added, removed, first, last);
+        return calendar.hasTooManyServiceDays() ? new Unavailable(CalendarIssue.TOO_MANY_SERVICE_DAYS) : calendar;
     }
 
     private static boolean collectRules(Collection<WeeklyService> weekly, Map<String, WeeklyService> rules) {
@@ -100,23 +102,24 @@ public sealed interface ScheduleCalendar {
         }
 
         public void forEachServiceDay(BiConsumer<? super String, ? super LocalDate> receiver) {
-            rules.values().forEach(rule -> emitWeeklyDays(rule, receiver));
-            added.forEach((service, dates) -> emitAddedDays(service, dates, receiver));
+            rules.values().forEach(rule -> weeklyDays(rule).forEach(date -> receiver.accept(rule.serviceId(), date)));
+            added.keySet().forEach(service -> addedDays(service).forEach(date -> receiver.accept(service, date)));
         }
 
-        private void emitWeeklyDays(WeeklyService rule, BiConsumer<? super String, ? super LocalDate> receiver) {
+        private boolean hasTooManyServiceDays() {
+            return Stream.concat(rules.values().stream().flatMap(this::weeklyDays),
+                    added.keySet().stream().flatMap(this::addedDays)).skip(MAX_SERVICE_DAYS).findAny().isPresent();
+        }
+
+        private Stream<LocalDate> weeklyDays(WeeklyService rule) {
             Set<LocalDate> skipped = removed.getOrDefault(rule.serviceId(), Set.of());
-            rule.startDate().datesUntil(rule.endDate().plusDays(1))
-                    .filter(date -> rule.runsOn(date) && !skipped.contains(date))
-                    .forEach(date -> receiver.accept(rule.serviceId(), date));
+            return rule.startDate().datesUntil(rule.endDate().plusDays(1))
+                    .filter(date -> rule.runsOn(date) && !skipped.contains(date));
         }
 
-        private void emitAddedDays(String service, Set<LocalDate> dates,
-                                   BiConsumer<? super String, ? super LocalDate> receiver) {
+        private Stream<LocalDate> addedDays(String service) {
             Optional<WeeklyService> rule = Optional.ofNullable(rules.get(service));
-            dates.stream()
-                    .filter(date -> rule.filter(weekly -> weekly.runsOn(date)).isEmpty())
-                    .forEach(date -> receiver.accept(service, date));
+            return added.get(service).stream().filter(date -> rule.filter(weekly -> weekly.runsOn(date)).isEmpty());
         }
     }
 }

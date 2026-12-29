@@ -29,9 +29,12 @@ final class PostgresVersionPurger {
             + "WHERE ctid IN (SELECT ctid FROM gtfs_schedule.stops WHERE version_key = ? LIMIT ?)";
     private static final String DELETE_ROUTES_SQL = "DELETE FROM gtfs_schedule.routes "
             + "WHERE ctid IN (SELECT ctid FROM gtfs_schedule.routes WHERE version_key = ? LIMIT ?)";
+    private static final String DELETE_SERVICE_DAYS_SQL = "DELETE FROM gtfs_schedule.service_days "
+            + "WHERE ctid IN (SELECT ctid FROM gtfs_schedule.service_days WHERE version_key = ? LIMIT ?)";
     private static final String DELETE_METADATA_SQL = "DELETE FROM gtfs_schedule.schedule_versions WHERE version_key = ?";
     private static final List<String> DELETE_CHILD_BATCH_SQL = List.of(
-            DELETE_STOP_TIMES_SQL, DELETE_SHAPE_POINTS_SQL, DELETE_TRIPS_SQL, DELETE_STOPS_SQL, DELETE_ROUTES_SQL);
+            DELETE_STOP_TIMES_SQL, DELETE_SHAPE_POINTS_SQL, DELETE_TRIPS_SQL, DELETE_STOPS_SQL, DELETE_ROUTES_SQL,
+            DELETE_SERVICE_DAYS_SQL);
     private final DataSource source;
     private final Clock clock;
 

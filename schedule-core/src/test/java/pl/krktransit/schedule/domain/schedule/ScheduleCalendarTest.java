@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -79,6 +80,16 @@ class ScheduleCalendarTest {
     }
 
     @Test
+    void limitsServiceDaysAfterApplyingExceptions() {
+        var services = IntStream.range(0, 125).mapToObj(number -> everyDay("s" + number)).toList();
+        var extra = added("extra", MONDAY);
+
+        assertEquals(100_000, days(available(services, List.of(added("s0", MONDAY)))).size());
+        assertEquals(100_000, days(available(services, List.of(extra, removed("s0", MONDAY)))).size());
+        assertIssue(CalendarIssue.TOO_MANY_SERVICE_DAYS, ScheduleCalendar.of(services, List.of(extra)));
+    }
+
+    @Test
     void reportsNoDatesForEmptyInput() {
         assertIssue(CalendarIssue.NO_DATES, ScheduleCalendar.of(List.of(), List.of()));
     }
@@ -96,6 +107,10 @@ class ScheduleCalendarTest {
         List<String> days = new ArrayList<>();
         calendar.forEachServiceDay((service, date) -> days.add(service + " " + date));
         return days.stream().sorted().toList();
+    }
+
+    private static WeeklyService everyDay(String service) {
+        return weekly(service, MONDAY, MONDAY.plusDays(799), DayOfWeek.values());
     }
 
     private static WeeklyService weekly(String service, LocalDate start, LocalDate end, DayOfWeek... days) {

@@ -34,8 +34,9 @@ import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 public final class PostgresScheduleReader implements ScheduleReader {
     private static final Duration RETENTION = Duration.ofHours(24);
     private static final String PUBLISHED_FEEDS_SQL = """
-            SELECT feed_key, current_version_key FROM gtfs_schedule.feeds
-            WHERE current_version_key IS NOT NULL ORDER BY current_version_key
+            SELECT f.feed_key, f.current_version_key FROM gtfs_schedule.feeds f
+            JOIN gtfs_schedule.schedule_versions v ON v.version_key = f.current_version_key
+            ORDER BY v.published_at, f.feed_key
             """;
     private static final String LINE_VARIANTS_SQL = """
             WITH trip_patterns AS (

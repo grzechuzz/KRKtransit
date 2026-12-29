@@ -12,6 +12,7 @@ import static pl.krktransit.schedule.domain.schedule.CalendarIssue.INVALID_CONTE
 import static pl.krktransit.schedule.domain.schedule.CalendarIssue.MISSING_FILES;
 import static pl.krktransit.schedule.domain.schedule.CalendarIssue.NO_DATES;
 import static pl.krktransit.schedule.domain.schedule.CalendarIssue.RANGE_TOO_LONG;
+import static pl.krktransit.schedule.domain.schedule.CalendarIssue.TOO_MANY_SERVICE_DAYS;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,6 +29,7 @@ import java.util.function.IntUnaryOperator;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -290,12 +292,13 @@ class StreamingGtfsParserTest {
                 .containsExactly(tuple(REGULAR, REGULAR));
 
         var sink = parse(new GtfsZipFixture().file("stop_times.txt", boardingRows(
-                ",", "0,1", "2,3", " 3 , 2\t", "4,-1", "abc,1.5", " ,99999999999") + "0001,8,001,25:10:00,25:10:30\n"));
+                ",", "0,1", "2,3", " 3 , 2\t", "4,-1", "abc,1.5", " ,99999999999", "\t, ") + "0001,8,001,25:10:00,25:10:30\n"));
 
         assertThat(sink.times).extracting(StopTime::pickup, StopTime::dropOff).containsExactly(
                 tuple(REGULAR, REGULAR), tuple(REGULAR, UNAVAILABLE), tuple(PHONE_AGENCY, COORDINATE_WITH_DRIVER),
                 tuple(COORDINATE_WITH_DRIVER, PHONE_AGENCY), tuple(UNAVAILABLE, UNAVAILABLE),
-                tuple(UNAVAILABLE, UNAVAILABLE), tuple(UNAVAILABLE, UNAVAILABLE), tuple(REGULAR, REGULAR));
+                tuple(UNAVAILABLE, UNAVAILABLE), tuple(REGULAR, UNAVAILABLE), tuple(REGULAR, REGULAR),
+                tuple(REGULAR, REGULAR));
     }
 
     @Test
@@ -313,8 +316,8 @@ class StreamingGtfsParserTest {
     @Test
     void warnsOncePerFieldWithoutEchoingFeedValues() throws IOException {
         var fixture = new GtfsZipFixture()
-                .file("routes.txt", typedRoutes("hostile-type", "70000", "3"))
-                .file("stop_times.txt", boardingRows("hostile-pickup,0", "8,hostile-drop", "9,1"));
+                .file("routes.txt", typedRoutes("hostile-type", "70000", "3", " "))
+                .file("stop_times.txt", boardingRows("hostile-pickup,0", "8,hostile-drop", "9,1", " , "));
 
         List<String> warnings = warningsOf(() -> {
             parse(fixture);
@@ -446,6 +449,8 @@ class StreamingGtfsParserTest {
                         .file("calendar_dates.txt", "unused\n"), INVALID_CONTENT),
                 Arguments.of(exceptions("weekday,20261001,1", "weekday,20261001,2"), CONFLICTING_ENTRIES),
                 Arguments.of(exceptions("weekday,20240101,1", "weekday,20260311,1"), RANGE_TOO_LONG),
+                Arguments.of(weekly(IntStream.range(0, 20_000).mapToObj(number -> "%05d,1,1,1,1,1,1,1,20260101,20280310"
+                        .formatted(number)).toArray(String[]::new)), TOO_MANY_SERVICE_DAYS),
                 Arguments.of(weekly(), NO_DATES));
     }
 
