@@ -3,8 +3,6 @@ package pl.krktransit.journeyplanner.application.search;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.IntStream;
@@ -15,7 +13,7 @@ import pl.krktransit.journeyplanner.domain.time.ServiceDay;
 
 record SearchRange(SearchMode mode, Instant moment, RoutingPolicy policy) {
     private static final Duration SMALLEST_STEP = Duration.ofNanos(1);
-    private static final LocalTime NIGHT_END = LocalTime.of(5, 0);
+    private static final int NIGHT_END_SECONDS = 30 * 3600;
 
     List<Instant> slicesStartingBy(LocalDate lastDay) {
         return IntStream.range(0, policy.slices()).mapToObj(this::boundary)
@@ -44,9 +42,9 @@ record SearchRange(SearchMode mode, Instant moment, RoutingPolicy policy) {
     }
 
     Optional<LocalDate> dayOfNightTrips() {
-        LocalDateTime start = LocalDateTime.ofInstant(range(policy.slices()).from(), ServiceDay.ZONE);
-        return start.toLocalTime().isBefore(NIGHT_END)
-                ? Optional.of(start.toLocalDate().minusDays(1)) : Optional.empty();
+        Instant start = range(policy.slices()).from();
+        ServiceDay previous = new ServiceDay(dateOf(start).minusDays(1));
+        return Optional.of(previous.date()).filter(_ -> start.isBefore(previous.at(NIGHT_END_SECONDS)));
     }
 
     private SearchedRange range(int slices) {

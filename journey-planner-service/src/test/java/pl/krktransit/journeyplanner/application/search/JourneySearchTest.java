@@ -266,8 +266,8 @@ class JourneySearchTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"DEPART_AT, 3:30, true", "DEPART_AT, 4:59, true", "DEPART_AT, 5:00, false",
-            "ARRIVE_BY, 6:59, true", "ARRIVE_BY, 7:00, false"})
+    @CsvSource({"DEPART_AT, 3:30, true", "DEPART_AT, 5:59, true", "DEPART_AT, 6:00, false",
+            "ARRIVE_BY, 7:59, true", "ARRIVE_BY, 8:00, false"})
     void missingTimetableOfYesterdayIsNamedOnlyForANightRange(SearchMode mode, String time, boolean named) {
         publishBusesWithoutTheOlderVersion(call("A", "27:35"), call("B", "27:50"));
         LocalDate tomorrow = DAY.plusDays(1);

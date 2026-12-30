@@ -15,12 +15,15 @@ import static pl.krktransit.journeyplanner.support.SyntheticTimetable.call;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import pl.krktransit.journeyplanner.domain.routing.RoutingPolicy;
 import pl.krktransit.journeyplanner.domain.routing.SearchMode;
+import pl.krktransit.journeyplanner.domain.time.ServiceDay;
 
 class SearchRangeTest {
     private static final LocalDate LAST_DAY = DAY.plusDays(13);
@@ -76,6 +79,16 @@ class SearchRangeTest {
         assertThat(result.incompleteRange()).isTrue();
         assertThat(result.status()).isEqualTo(status);
         assertThat(result.cards()).hasSize(status == SearchStatus.OK ? 1 : 0);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2027-03-28T06:59, true", "2027-03-28T07:00, false",
+            "2027-10-31T04:59, true", "2027-10-31T05:00, false"})
+    void nightEndsAtTheSameServiceTimeWhenTheClocksChange(LocalDateTime departure, boolean night) {
+        SearchRange range = new SearchRange(DEPART_AT, departure.atZone(ServiceDay.ZONE).toInstant(),
+                RoutingPolicy.STANDARD);
+
+        assertThat(range.dayOfNightTrips().isPresent()).isEqualTo(night);
     }
 
     @Test
