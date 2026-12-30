@@ -36,14 +36,14 @@ final class ScheduleRefusals {
             case "VERSION_UNAVAILABLE", "PROJECTION_NOT_READY" -> SourceFailure.Kind.VERSION_GONE;
             case "RESPONSE_TOO_LARGE" -> SourceFailure.Kind.RESPONSE_TOO_LARGE;
             case "CALENDAR_UNAVAILABLE" -> SourceFailure.Kind.NO_CALENDAR;
-            default -> kindOfStatus(status, code.isPresent());
+            default -> kindOfStatus(status);
         };
     }
 
-    private static SourceFailure.Kind kindOfStatus(Status.Code status, boolean coded) {
+    private static SourceFailure.Kind kindOfStatus(Status.Code status) {
         return switch (status) {
-            case UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL, UNKNOWN, ABORTED, CANCELLED -> SourceFailure.Kind.TEMPORARY;
-            case RESOURCE_EXHAUSTED -> coded ? SourceFailure.Kind.TEMPORARY : SourceFailure.Kind.RESPONSE_TOO_LARGE;
+            case UNAVAILABLE, DEADLINE_EXCEEDED, INTERNAL, UNKNOWN, ABORTED, CANCELLED, RESOURCE_EXHAUSTED ->
+                    SourceFailure.Kind.TEMPORARY;
             default -> SourceFailure.Kind.CONFIGURATION;
         };
     }

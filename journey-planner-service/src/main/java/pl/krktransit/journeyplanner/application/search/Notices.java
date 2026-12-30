@@ -4,23 +4,37 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import pl.krktransit.journeyplanner.application.search.Notice.Type;
 import pl.krktransit.journeyplanner.application.timetable.DayState;
 import pl.krktransit.journeyplanner.application.timetable.FeedTimetable;
 import pl.krktransit.journeyplanner.application.timetable.TimetableSnapshot;
 import pl.krktransit.journeyplanner.domain.timetable.FeedId;
 
-record Notices(List<FeedId> feeds, Optional<TimetableSnapshot> snapshot, List<LocalDate> dates) {
+record Notices(List<FeedId> feeds, Optional<TimetableSnapshot> snapshot, List<LocalDate> dates,
+               Optional<LocalDate> dayOfNightTrips) {
     List<Notice> all() {
-        return feeds.stream().flatMap(feed -> dates.stream().flatMap(date -> notice(feed, date).stream())).toList();
+        return feeds.stream().flatMap(feed -> Stream.concat(missingNightTrips(feed), onDates(feed))).toList();
     }
 
     List<Notice> ofUnavailableTimetables() {
-        return all().stream().filter(notice -> notice.type() == Type.CARRIER_TIMETABLE_UNAVAILABLE).toList();
+        return all().stream().filter(Notices::isUnavailable).toList();
     }
 
     Optional<Instant> snapshotTime() {
         return snapshot.map(TimetableSnapshot::builtAt);
+    }
+
+    private Stream<Notice> missingNightTrips(FeedId feed) {
+        return dayOfNightTrips.flatMap(date -> notice(feed, date)).filter(Notices::isUnavailable).stream();
+    }
+
+    private Stream<Notice> onDates(FeedId feed) {
+        return dates.stream().flatMap(date -> notice(feed, date).stream());
+    }
+
+    private static boolean isUnavailable(Notice notice) {
+        return notice.type() == Type.CARRIER_TIMETABLE_UNAVAILABLE;
     }
 
     private Optional<Notice> notice(FeedId feed, LocalDate date) {

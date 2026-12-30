@@ -29,6 +29,7 @@ import io.grpc.Status;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
@@ -41,9 +42,11 @@ import pl.krktransit.journeyplanner.application.search.SearchEndpoint.Point;
 import pl.krktransit.journeyplanner.application.search.SearchEndpoint.StopCode;
 import pl.krktransit.journeyplanner.application.search.SearchEndpoint.StopGroup;
 import pl.krktransit.journeyplanner.domain.ranking.Preference;
+import pl.krktransit.journeyplanner.domain.routing.SearchMode;
 import pl.krktransit.journeyplanner.domain.timetable.FeedId;
 import pl.krktransit.journeyplanner.domain.timetable.GeoPoint;
 import pl.krktransit.journeyplanner.domain.timetable.VersionId;
+import pl.krktransit.journeyplanner.support.SyntheticTimetable;
 import pl.krktransit.schedule.contracts.v1.CalendarIssue;
 
 class JourneySearchTest {
@@ -240,6 +243,41 @@ class JourneySearchTest {
         assertThat(result.notices()).containsExactly(new Notice(CARRIER_WITHOUT_TRIPS, BUS, DAY));
     }
 
+    @ParameterizedTest
+    @CsvSource({"NOWHERE, B", "A, NOWHERE", "IDLE, B"})
+    void stopIsNotDeniedWhileTheTimetableOfTheRequestedDayIsMissing(String origin, String destination) {
+        publishBusesWithoutTheOlderVersion(call("A", "13:05"), call("B", "13:25"));
+
+        SearchResult today = planner.search(request(DEPART_AT, origin, destination, NOON));
+
+        assertThat(today.status()).isEqualTo(SearchStatus.NO_CONNECTION_IN_RANGE);
+        assertThat(today.notices()).containsExactly(unavailable(BUS, DAY));
+    }
+
+    @Test
+    void completeDayStillDeniesAnUnknownOrIdleStop() {
+        publishBusesWithoutTheOlderVersion(call("A", "13:05"), call("B", "13:25"));
+        Instant tomorrow = at(DAY.plusDays(1), "12:00");
+
+        assertThatThrownBy(() -> planner.search(request(DEPART_AT, UNKNOWN, B, tomorrow)))
+                .isInstanceOf(SearchRejected.class);
+        assertThat(planner.search(request(DEPART_AT, IDLE, B, tomorrow)).status())
+                .isEqualTo(SearchStatus.STOP_NOT_SERVED);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DEPART_AT, 3:30, true", "DEPART_AT, 4:59, true", "DEPART_AT, 5:00, false",
+            "ARRIVE_BY, 6:59, true", "ARRIVE_BY, 7:00, false"})
+    void missingTimetableOfYesterdayIsNamedOnlyForANightRange(SearchMode mode, String time, boolean named) {
+        publishBusesWithoutTheOlderVersion(call("A", "27:35"), call("B", "27:50"));
+        LocalDate tomorrow = DAY.plusDays(1);
+
+        SearchResult result = planner.search(request(mode, A, B, at(tomorrow, time)));
+
+        assertThat(result.notices()).isEqualTo(named ? List.of(unavailable(BUS, DAY)) : List.of());
+        assertThat(result.incompleteRange()).isFalse();
+    }
+
     @Test
     void replacedTimetableDoesNotAffectARunningSearch() {
         VersionId next = version(BUS, "next");
@@ -278,6 +316,16 @@ class JourneySearchTest {
                 .isEqualTo(SearchStatus.NO_CONNECTION_IN_RANGE);
         assertThat(planner.search(direct).status()).isEqualTo(SearchStatus.NO_CONNECTION_IN_RANGE);
         assertThat(trips(planner.search(request(DEPART_AT, A, B, NOON)))).containsExactly("first+second");
+    }
+
+    private void publishBusesWithoutTheOlderVersion(SyntheticTimetable.Call... calls) {
+        VersionId older = version(BUS, "older");
+        planner.publish(older, timetable(older, days(-1, 0)).trip("older", "601", calls))
+                .publish(BUS_VERSION, timetable(BUS_VERSION, days(1, 13)).stop("IDLE").trip("newer", "601", calls))
+                .publishMobilis().publishTram();
+        planner.schedule.fail(read -> read.hash().equals(older.hash()), Status.RESOURCE_EXHAUSTED,
+                "RESPONSE_TOO_LARGE");
+        planner.refresh();
     }
 
     private void assertRejected(SearchEndpoint origin, SearchEndpoint destination, SearchRejected.Reason reason) {

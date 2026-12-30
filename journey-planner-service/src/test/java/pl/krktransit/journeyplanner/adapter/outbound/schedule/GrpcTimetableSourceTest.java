@@ -98,7 +98,7 @@ class GrpcTimetableSourceTest {
             "INTERNAL, STORAGE_READ_FAILED, TEMPORARY",
             "RESOURCE_EXHAUSTED, CONCURRENCY_LIMIT_REACHED, TEMPORARY",
             "RESOURCE_EXHAUSTED, RESPONSE_TOO_LARGE, RESPONSE_TOO_LARGE",
-            "RESOURCE_EXHAUSTED, -, RESPONSE_TOO_LARGE",
+            "RESOURCE_EXHAUSTED, -, TEMPORARY",
             "FAILED_PRECONDITION, VERSION_UNAVAILABLE, VERSION_GONE",
             "FAILED_PRECONDITION, PROJECTION_NOT_READY, VERSION_GONE",
             "FAILED_PRECONDITION, CALENDAR_UNAVAILABLE, NO_CALENDAR",
@@ -132,7 +132,7 @@ class GrpcTimetableSourceTest {
 
             padStopName(8 * 1024 * 1024);
             assertThatThrownBy(() -> remote.catalog(CURRENT)).isInstanceOfSatisfying(SourceFailure.class,
-                    failure -> assertThat(failure.kind()).isEqualTo(SourceFailure.Kind.RESPONSE_TOO_LARGE));
+                    failure -> assertThat(failure.code()).isEqualTo("RESOURCE_EXHAUSTED"));
         } finally {
             network.shutdownNow();
         }

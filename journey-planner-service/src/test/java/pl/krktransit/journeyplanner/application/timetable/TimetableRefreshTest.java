@@ -51,11 +51,9 @@ class TimetableRefreshTest {
         TimetableSnapshot second = planner.refreshed();
 
         assertThat(first.carriers()).containsOnlyKeys(BUS);
-        assertThat(first.unavailable()).containsExactly(MOBILIS, TRAM);
         assertThat(first.routing()).isPresent();
         assertThat(first.builtAt()).isEqualTo(planner.clock.instant());
         assertThat(second.carriers()).containsOnlyKeys(BUS, MOBILIS);
-        assertThat(second.unavailable()).containsExactly(TRAM);
         assertThat(second.timetable().trips()).hasSize(30);
         assertThat(planner.drainedFailures()).containsExactly(0, 1, 0);
     }
@@ -136,7 +134,6 @@ class TimetableRefreshTest {
         TimetableSnapshot restored = planner.refreshed();
 
         assertThat(empty.carriers()).isEmpty();
-        assertThat(empty.unavailable()).containsExactly(BUS, MOBILIS, TRAM);
         assertThat(empty.routing()).isEmpty();
         assertThat(empty.lastLoadedDate()).isEmpty();
         assertThat(repeated).isSameAs(empty);

@@ -26,12 +26,12 @@ record SnapshotSearch(TimetableSnapshot snapshot, SearchRequest request, SearchR
         if (!isDateInRange(today)) {
             return Optional.of(SearchStatus.DATE_OUT_OF_RANGE);
         }
-        boolean everyCarrierWorks = snapshot.unavailable().isEmpty();
-        if (!stops.areKnown() && !everyCarrierWorks) {
+        boolean timetableIsComplete = notices.ofUnavailableTimetables().isEmpty();
+        if (!stops.areKnown() && !timetableIsComplete) {
             return Optional.of(SearchStatus.NO_CONNECTION_IN_RANGE);
         }
         requireSeparateKnownStops(stops);
-        return everyCarrierWorks && !stops.areServed(snapshot.access())
+        return timetableIsComplete && !stops.areServed(snapshot.access())
                 ? Optional.of(SearchStatus.STOP_NOT_SERVED) : Optional.empty();
     }
 

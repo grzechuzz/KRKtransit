@@ -24,6 +24,7 @@ import pl.krktransit.schedule.contracts.v1.GetLinePatternsResponse;
 import pl.krktransit.schedule.contracts.v1.PatternTrip;
 
 class FeedLoaderTest {
+    private static final VersionId OLDEST = version(BUS, "oldest");
     private static final VersionId OLDER = version(BUS, "older");
     private static final VersionId CURRENT = version(BUS, "current");
     private static final VersionId NEXT = version(BUS, "next");
@@ -80,6 +81,35 @@ class FeedLoaderTest {
         assertThat(cycle.working(BUS).days().versions()).containsExactly(CURRENT);
         assertThat(cycle.working(BUS).trips()).hasSize(30);
         assertThat(cycle.reads(SUBURBAN)).isEmpty();
+    }
+
+    @Test
+    void loadedOlderVersionIsNotReadAgainWhenAnotherOneTurnsOutUnusable() {
+        cycle.publish(OLDEST, -1, -1, "111");
+        cycle.publish(OLDER, 0, 0, "111", "304");
+        cycle.publish(CURRENT, 1, 13, "111");
+        cycle.schedule.fail(request -> request.hash().equals(OLDEST.hash()), Status.RESOURCE_EXHAUSTED,
+                "RESPONSE_TOO_LARGE");
+
+        cycle.run();
+
+        assertThat(cycle.reads(OLDER)).extracting(Request::method)
+                .containsExactly(Method.CATALOG, Method.PATTERNS, Method.PATTERNS);
+        assertThat(cycle.working(BUS).days().versions()).containsExactly(CURRENT, OLDER);
+        assertThat(cycle.workingTrips(BUS)).hasSize(15).contains("trip-111-0", "trip-304-0");
+    }
+
+    @Test
+    void uncodedExhaustionIsRetriedInTheNextCycle() {
+        cycle.publish(CURRENT, -1, 13, "111");
+        cycle.schedule.fail(request -> request.hash().equals(CURRENT.hash()), Status.RESOURCE_EXHAUSTED, null);
+        cycle.run();
+        assertThat(cycle.works(BUS)).isFalse();
+        cycle.schedule.recover();
+
+        cycle.run();
+
+        assertThat(cycle.working(BUS).days().versions()).containsExactly(CURRENT);
     }
 
     @Test

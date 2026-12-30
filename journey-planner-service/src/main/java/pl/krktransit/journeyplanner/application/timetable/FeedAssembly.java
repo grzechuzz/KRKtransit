@@ -2,6 +2,7 @@ package pl.krktransit.journeyplanner.application.timetable;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -17,6 +18,7 @@ final class FeedAssembly {
     private final Optional<FeedTimetable> previous;
     private final Map<FeedId, LoadedDays> otherDays;
     private final TimetableSize others;
+    private final Map<VersionId, LoadedVersion> loadedNow = new HashMap<>();
     private final List<RuntimeException> skippedOlder = new ArrayList<>();
 
     FeedAssembly(VersionLoader loader, RejectedVersions rejected, Optional<FeedTimetable> previous,
@@ -33,7 +35,7 @@ final class FeedAssembly {
             FeedTimetable loaded = withOlder(target, version(target, target.current(), others));
             return new FeedOutcome(Optional.of(loaded), Optional.empty(), skippedOlder);
         } catch (TimetableTooLarge failure) {
-            rejected.rejectUntilAnotherFeedChanges(target.current(), otherDays);
+            rejected.rejectWithoutRoom(target.current(), target.current(), otherDays);
             return failed(fallback, failure);
         } catch (SourceFailure failure) {
             return afterRefusal(target.current(), fallback, failure);
@@ -73,7 +75,7 @@ final class FeedAssembly {
         try {
             return Optional.of(version(target, older, beside));
         } catch (TimetableTooLarge failure) {
-            rejected.rejectUntilAnotherFeedChanges(older, otherDays);
+            rejected.rejectWithoutRoom(older, target.current(), otherDays);
             skippedOlder.add(failure);
         } catch (SourceFailure failure) {
             requireUnusable(failure);
@@ -91,8 +93,11 @@ final class FeedAssembly {
     }
 
     private LoadedVersion version(LoadedDays target, VersionId version, TimetableSize beside) {
-        Optional<LoadedVersion> known = previous.flatMap(timetable -> timetable.version(version));
-        return loader.load(version, target.datesOf(version), known, beside);
+        Optional<LoadedVersion> known = Optional.ofNullable(loadedNow.get(version))
+                .or(() -> previous.flatMap(timetable -> timetable.version(version)));
+        LoadedVersion loaded = loader.load(version, target.datesOf(version), known, beside);
+        loadedNow.put(version, loaded);
+        return loaded;
     }
 
     private LoadedDays without(VersionId older, LoadedDays target) {

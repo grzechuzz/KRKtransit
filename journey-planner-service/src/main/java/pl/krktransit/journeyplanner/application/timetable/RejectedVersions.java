@@ -13,11 +13,14 @@ import pl.krktransit.journeyplanner.domain.timetable.VersionId;
 
 public final class RejectedVersions {
     private final Set<VersionId> unusable = new HashSet<>();
-    private final Map<VersionId, Map<FeedId, LoadedDays>> withoutRoom = new HashMap<>();
+    private final Map<VersionId, Neighbours> withoutRoom = new HashMap<>();
+
+    private record Neighbours(VersionId current, Map<FeedId, LoadedDays> others) {
+    }
 
     public Set<VersionId> stillRejected(List<ListedVersion> listing, Map<FeedId, LoadedDays> working) {
         forgetVanished(listing);
-        withoutRoom.entrySet().removeIf(entry -> !entry.getValue().equals(others(entry.getKey(), working)));
+        forgetWithNewNeighbours(listing, working);
         Set<VersionId> rejected = new HashSet<>(unusable);
         rejected.addAll(withoutRoom.keySet());
         return Set.copyOf(rejected);
@@ -27,8 +30,8 @@ public final class RejectedVersions {
         unusable.add(version);
     }
 
-    void rejectUntilAnotherFeedChanges(VersionId version, Map<FeedId, LoadedDays> others) {
-        withoutRoom.put(version, Map.copyOf(others));
+    void rejectWithoutRoom(VersionId version, VersionId current, Map<FeedId, LoadedDays> others) {
+        withoutRoom.put(version, new Neighbours(current, Map.copyOf(others)));
     }
 
     private void forgetVanished(List<ListedVersion> listing) {
@@ -37,6 +40,13 @@ public final class RejectedVersions {
         Predicate<VersionId> vanished = version -> feeds.contains(version.feed()) && !listed.contains(version);
         unusable.removeIf(vanished);
         withoutRoom.keySet().removeIf(vanished);
+    }
+
+    private void forgetWithNewNeighbours(List<ListedVersion> listing, Map<FeedId, LoadedDays> working) {
+        Set<VersionId> current = listing.stream().filter(ListedVersion::current).map(ListedVersion::version)
+                .collect(Collectors.toSet());
+        withoutRoom.entrySet().removeIf(entry -> !current.contains(entry.getValue().current())
+                || !entry.getValue().others().equals(others(entry.getKey(), working)));
     }
 
     private static Map<FeedId, LoadedDays> others(VersionId version, Map<FeedId, LoadedDays> sets) {

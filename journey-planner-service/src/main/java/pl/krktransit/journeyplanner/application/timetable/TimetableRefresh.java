@@ -62,8 +62,7 @@ public final class TimetableRefresh {
         if (daysOf(next).equals(daysOf(working()))) {
             return true;
         }
-        Optional<TimetableSnapshot> built =
-                attempt(RefreshStage.BUILDING, () -> builder.build(choice.feeds(), next));
+        Optional<TimetableSnapshot> built = attempt(RefreshStage.BUILDING, () -> builder.build(next));
         built.ifPresent(this::publish);
         return built.isPresent();
     }

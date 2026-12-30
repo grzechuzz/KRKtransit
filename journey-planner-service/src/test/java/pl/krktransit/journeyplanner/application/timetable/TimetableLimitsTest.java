@@ -90,6 +90,21 @@ class TimetableLimitsTest {
     }
 
     @Test
+    void olderVersionWithoutRoomIsRetriedAfterTheCurrentVersionOfItsFeedChanges() {
+        try (LoadingCycle cycle = new LoadingCycle(new TimetableLimits(27, NO_CALL_LIMIT))) {
+            cycle.publish(OLDER, -1, 13, "111");
+            cycle.publish(REPLACED, 1, 13, "111", "304");
+            cycle.run();
+            assertThat(cycle.working(BUS).days().versions()).containsExactly(REPLACED);
+            cycle.publish(CURRENT, 1, 13, "111");
+
+            cycle.run();
+
+            assertThat(cycle.working(BUS).days().versions()).containsExactly(CURRENT, OLDER);
+        }
+    }
+
+    @Test
     void reusedOlderDaysMakeRoomForTheCurrentVersion() {
         try (LoadingCycle cycle = new LoadingCycle(new TimetableLimits(26, NO_CALL_LIMIT))) {
             cycle.publish(OLDER, -1, 13, "111");

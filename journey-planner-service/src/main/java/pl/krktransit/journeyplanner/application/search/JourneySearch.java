@@ -32,7 +32,7 @@ public final class JourneySearch {
     public SearchResult search(SearchRequest request, SearchBudget budget) {
         Optional<TimetableSnapshot> snapshot = current.snapshot();
         SearchRange range = new SearchRange(request.mode(), request.time(), policy);
-        Notices notices = new Notices(feeds, snapshot, range.touchedDates());
+        Notices notices = new Notices(feeds, snapshot, range.touchedDates(), range.dayOfNightTrips());
         if (budget.isSpent()) {
             return refused(SearchStatus.SEARCH_LIMIT_REACHED, notices);
         }

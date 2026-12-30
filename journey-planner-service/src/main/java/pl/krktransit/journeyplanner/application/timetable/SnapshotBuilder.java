@@ -13,11 +13,11 @@ import pl.krktransit.journeyplanner.domain.timetable.Timetable;
 import pl.krktransit.journeyplanner.domain.timetable.Trip;
 
 public record SnapshotBuilder(JourneyRouter router, TransferPolicy transfers, Clock clock) {
-    TimetableSnapshot build(List<FeedId> feeds, Map<FeedId, FeedTimetable> carriers) {
+    TimetableSnapshot build(Map<FeedId, FeedTimetable> carriers) {
         Timetable timetable = joined(carriers);
         Optional<RoutingView> routing = carriers.isEmpty()
                 ? Optional.empty() : Optional.of(router.build(timetable, transfers.minimum()));
-        return new TimetableSnapshot(feeds, carriers, timetable, routing, StopAccess.of(timetable), clock.instant());
+        return new TimetableSnapshot(carriers, timetable, routing, StopAccess.of(timetable), clock.instant());
     }
 
     private static Timetable joined(Map<FeedId, FeedTimetable> carriers) {
