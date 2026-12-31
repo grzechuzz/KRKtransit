@@ -1,13 +1,18 @@
 package pl.krktransit.schedule.adapter.inbound.grpc;
 
+import io.grpc.Context;
+import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import pl.krktransit.schedule.application.importing.ImportFailure;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
+import pl.krktransit.schedule.application.querying.QueryCancelled;
 import pl.krktransit.schedule.application.querying.ScheduleQueries;
 import pl.krktransit.schedule.contracts.v1.GetCurrentHashRequest;
 import pl.krktransit.schedule.contracts.v1.GetCurrentHashResponse;
@@ -64,32 +69,33 @@ public final class ScheduleGrpcEndpoint extends ScheduleServiceGrpc.ScheduleServ
     @Override
     public void listScheduleVersions(ListScheduleVersionsRequest request,
                                      StreamObserver<ListScheduleVersionsResponse> observer) {
-        respond("ListScheduleVersions", observer, () -> sizeLimit.enforce(
+        respondUnlessCancelled("ListScheduleVersions", observer, cancellation -> sizeLimit.enforce(
                 () -> "operation=ListScheduleVersions",
-                () -> projections.versions(queries.listVersions())));
+                () -> projections.versions(queries.listVersions(cancellation))));
     }
 
     @Override
     public void getScheduleCatalog(GetScheduleCatalogRequest request,
                                    StreamObserver<GetScheduleCatalogResponse> observer) {
-        respond("GetScheduleCatalog", observer, () -> {
+        respondUnlessCancelled("GetScheduleCatalog", observer, cancellation -> {
             var feed = feedId(request.hasFeedId(), request.getFeedId());
             return sizeLimit.enforce(
                     () -> "operation=GetScheduleCatalog feed=" + feed + " hash=" + request.getHash(),
-                    () -> projections.catalog(queries.getCatalog(feed, request.getHash())));
+                    () -> projections.catalog(queries.getCatalog(feed, request.getHash(), cancellation)));
         });
     }
 
     @Override
     public void getLinePatterns(GetLinePatternsRequest request,
                                 StreamObserver<GetLinePatternsResponse> observer) {
-        respond("GetLinePatterns", observer, () -> {
+        respondUnlessCancelled("GetLinePatterns", observer, cancellation -> {
             var feed = feedId(request.hasFeedId(), request.getFeedId());
             return sizeLimit.enforce(
                     () -> "operation=GetLinePatterns feed=" + feed + " hash=" + request.getHash()
                             + " route_id=" + printable(request.getRouteId()),
                     () -> projections.linePatterns(request.getHash(), request.getRouteId(), queries.getLinePatterns(
-                            feed, request.getHash(), request.getRouteId(), request.getServiceIdsList())));
+                            feed, request.getHash(), request.getRouteId(), request.getServiceIdsList(),
+                            cancellation)));
         });
     }
 
@@ -102,6 +108,19 @@ public final class ScheduleGrpcEndpoint extends ScheduleServiceGrpc.ScheduleServ
         return new FeedId(feed.getCityId(), feed.getSourceId());
     }
 
+    private <T> void respondUnlessCancelled(String operation, StreamObserver<T> observer,
+                                            Function<QueryCancellation, T> action) {
+        var context = Context.current();
+        var cancellation = new QueryCancellation();
+        Context.CancellationListener listener = ignored -> cancellation.cancel();
+        context.addListener(listener, Runnable::run);
+        try {
+            respond(operation, observer, () -> action.apply(cancellation));
+        } finally {
+            context.removeListener(listener);
+        }
+    }
+
     private <T> void respond(String operation, StreamObserver<T> observer, Supplier<T> action) {
         T response;
         try {
@@ -111,6 +130,9 @@ public final class ScheduleGrpcEndpoint extends ScheduleServiceGrpc.ScheduleServ
             return;
         } catch (LookupFailure failure) {
             observer.onError(failures.lookup(failure));
+            return;
+        } catch (QueryCancelled cancelled) {
+            observer.onError(Status.CANCELLED.withDescription(cancelled.getMessage()).asRuntimeException());
             return;
         } catch (StatusRuntimeException refusal) {
             observer.onError(refusal);

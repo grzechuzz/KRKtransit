@@ -1,6 +1,5 @@
 package pl.krktransit.schedule.adapter.outbound.postgres;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -30,7 +29,7 @@ final class PostgresLinePatternReader {
             + "+ coalesce(octet_length(headsign), 0) + coalesce(octet_length(shape_id), 0) ELSE 0 END AS row_bytes "
             + CALLS_ORDER_SQL;
 
-    private final Connection connection;
+    private final BatchedQuery query;
     private final long versionKey;
     private final ResponseBudget budget = new ResponseBudget();
     private final LinePatterns patterns = new LinePatterns();
@@ -40,14 +39,14 @@ final class PostgresLinePatternReader {
     private long countedPatternBytes;
     private long largestPatternBytes;
 
-    PostgresLinePatternReader(Connection connection, long versionKey) {
-        this.connection = connection;
+    PostgresLinePatternReader(BatchedQuery query, long versionKey) {
+        this.query = query;
         this.versionKey = versionKey;
     }
 
     List<LinePattern> read(String routeId, List<String> serviceIds) throws SQLException {
         budget.addText(routeId);
-        BatchedQuery.forEachSized(connection, LINE_CALL_SIZES_SQL, LINE_CALLS_SQL,
+        query.forEachSized(LINE_CALL_SIZES_SQL, LINE_CALLS_SQL,
                 statement -> bind(statement, routeId, serviceIds), this::addRow);
         if (trip != null) finishTrip();
         return patterns.patterns();
@@ -57,7 +56,7 @@ final class PostgresLinePatternReader {
         statement.setLong(1, versionKey);
         statement.setString(2, routeId);
         statement.setBoolean(3, serviceIds.isEmpty());
-        statement.setArray(4, connection.createArrayOf("text", serviceIds.toArray()));
+        statement.setArray(4, statement.getConnection().createArrayOf("text", serviceIds.toArray()));
     }
 
     private void addRow(ResultSet rows) throws SQLException {

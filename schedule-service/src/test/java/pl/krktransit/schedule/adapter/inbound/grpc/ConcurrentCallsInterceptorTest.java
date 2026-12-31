@@ -49,6 +49,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ResponseTooLarge;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
 import pl.krktransit.schedule.application.querying.ScheduleQueries;
@@ -533,20 +534,22 @@ class ConcurrentCallsInterceptorTest {
         }
 
         @Override
-        public List<ScheduleVersionSummary> availableVersions() {
+        public List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) {
             hold();
             return List.of();
         }
 
         @Override
-        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash) {
+        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
+                                       QueryCancellation cancellation) {
             hold();
             return new ScheduleCatalog(hash, List.of(), List.of(), List.of());
         }
 
         @Override
         public List<LinePattern> linePatterns(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
-                                              String routeId, List<String> serviceIds) {
+                                              String routeId, List<String> serviceIds,
+                                              QueryCancellation cancellation) {
             hold();
             return List.of();
         }

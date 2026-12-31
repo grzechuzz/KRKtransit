@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.List;
 import javax.sql.DataSource;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
 import pl.krktransit.schedule.application.querying.ScheduleVersionSummary;
 import pl.krktransit.schedule.domain.feed.FeedId;
@@ -35,30 +36,36 @@ final class PostgresProjectionReader {
         this.retention = retention;
     }
 
-    List<ScheduleVersionSummary> availableVersions() {
-        try (var transaction = PostgresTransaction.read(source)) {
-            return new PostgresVersionListReader(transaction.connection(), retention).read(retentionCutoff());
-        } catch (SQLException failure) {
-            throw PostgresFailures.translate("read schedule versions", failure);
-        }
+    List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) {
+        return read("read schedule versions", cancellation, connection ->
+                new PostgresVersionListReader(new BatchedQuery(connection, cancellation), retention)
+                        .read(retentionCutoff()));
     }
 
-    ScheduleCatalog catalog(FeedId feed, ScheduleHash hash) {
-        try (var transaction = PostgresTransaction.read(source)) {
-            long versionKey = readyVersion(transaction.connection(), feed, hash);
-            return new PostgresCatalogReader(transaction.connection(), versionKey).read(hash);
-        } catch (SQLException failure) {
-            throw PostgresFailures.translate("read schedule catalog", failure);
-        }
+    ScheduleCatalog catalog(FeedId feed, ScheduleHash hash, QueryCancellation cancellation) {
+        return read("read schedule catalog", cancellation, connection -> {
+            long versionKey = readyVersion(connection, feed, hash);
+            return new PostgresCatalogReader(new BatchedQuery(connection, cancellation), versionKey).read(hash);
+        });
     }
 
-    List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds) {
-        try (var transaction = PostgresTransaction.read(source)) {
-            long versionKey = readyVersion(transaction.connection(), feed, hash);
-            requireRoute(transaction.connection(), versionKey, routeId);
-            return new PostgresLinePatternReader(transaction.connection(), versionKey).read(routeId, serviceIds);
+    List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds,
+                                   QueryCancellation cancellation) {
+        return read("read line patterns", cancellation, connection -> {
+            long versionKey = readyVersion(connection, feed, hash);
+            requireRoute(connection, versionKey, routeId);
+            return new PostgresLinePatternReader(new BatchedQuery(connection, cancellation), versionKey)
+                    .read(routeId, serviceIds);
+        });
+    }
+
+    private <T> T read(String operation, QueryCancellation cancellation, Read<T> action) {
+        try (var transaction = PostgresTransaction.read(source);
+             var running = new CancellableRead(transaction.connection(), cancellation)) {
+            return action.from(transaction.connection());
         } catch (SQLException failure) {
-            throw PostgresFailures.translate("read line patterns", failure);
+            cancellation.check();
+            throw PostgresFailures.translate(operation, failure);
         }
     }
 
@@ -106,5 +113,9 @@ final class PostgresProjectionReader {
                 }
             }
         }
+    }
+
+    private interface Read<T> {
+        T from(Connection connection) throws SQLException;
     }
 }

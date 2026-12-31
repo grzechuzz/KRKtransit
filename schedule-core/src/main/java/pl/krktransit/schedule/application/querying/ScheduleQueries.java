@@ -30,15 +30,18 @@ public final class ScheduleQueries {
         return reader.shape(new ScheduleHash(hash), requiredId(shapeId));
     }
 
-    public List<ScheduleVersionSummary> listVersions() { return reader.availableVersions(); }
-
-    public ScheduleCatalog getCatalog(FeedId feed, String hash) {
-        return reader.catalog(feed, new ScheduleHash(hash));
+    public List<ScheduleVersionSummary> listVersions(QueryCancellation cancellation) {
+        return reader.availableVersions(cancellation);
     }
 
-    public List<LinePattern> getLinePatterns(FeedId feed, String hash, String routeId, List<String> serviceIds) {
+    public ScheduleCatalog getCatalog(FeedId feed, String hash, QueryCancellation cancellation) {
+        return reader.catalog(feed, new ScheduleHash(hash), cancellation);
+    }
+
+    public List<LinePattern> getLinePatterns(FeedId feed, String hash, String routeId, List<String> serviceIds,
+                                             QueryCancellation cancellation) {
         return reader.linePatterns(feed, new ScheduleHash(hash), requiredId(routeId),
-                serviceIds.stream().map(this::requiredId).toList());
+                serviceIds.stream().map(this::requiredId).toList(), cancellation);
     }
 
     private String requiredId(String id) {

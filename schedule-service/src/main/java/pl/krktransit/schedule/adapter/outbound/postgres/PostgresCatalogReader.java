@@ -1,6 +1,5 @@
 package pl.krktransit.schedule.adapter.outbound.postgres;
 
-import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
@@ -28,12 +27,12 @@ final class PostgresCatalogReader {
     private static final String SERVICE_DAY_SIZES_SQL = "SELECT octet_length(service_id) AS row_bytes "
             + "FROM gtfs_schedule.service_days WHERE version_key = ? ORDER BY service_id COLLATE \"C\", service_date";
 
-    private final Connection connection;
+    private final BatchedQuery query;
     private final long versionKey;
     private final ResponseBudget budget = new ResponseBudget();
 
-    PostgresCatalogReader(Connection connection, long versionKey) {
-        this.connection = connection;
+    PostgresCatalogReader(BatchedQuery query, long versionKey) {
+        this.query = query;
         this.versionKey = versionKey;
     }
 
@@ -96,7 +95,6 @@ final class PostgresCatalogReader {
     }
 
     private void forEachRow(String rowSizesSql, String sql, BatchedQuery.RowReader reader) throws SQLException {
-        BatchedQuery.forEachSized(connection, rowSizesSql, sql,
-                statement -> statement.setLong(1, versionKey), reader);
+        query.forEachSized(rowSizesSql, sql, statement -> statement.setLong(1, versionKey), reader);
     }
 }

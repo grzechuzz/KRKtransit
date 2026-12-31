@@ -16,7 +16,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +31,7 @@ import pl.krktransit.schedule.application.importing.ImportFailure;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.querying.GeometryPoint;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
 import pl.krktransit.schedule.application.querying.ScheduleQueries;
 import pl.krktransit.schedule.application.querying.ScheduleVersionSummary;
@@ -325,6 +329,21 @@ class ScheduleGrpcEndpointTest {
         }
     }
 
+    @Test
+    void deadlineCancelsProjectionReads() throws InterruptedException {
+        reader.waitsForCancellation = true;
+
+        for (Consumer<ScheduleServiceGrpc.ScheduleServiceBlockingStub> call :
+                List.<Consumer<ScheduleServiceGrpc.ScheduleServiceBlockingStub>>of(
+                        stub -> stub.listScheduleVersions(ListScheduleVersionsRequest.getDefaultInstance()),
+                        stub -> stub.getScheduleCatalog(catalogRequest().build()),
+                        stub -> stub.getLinePatterns(patternsRequest().build()))) {
+            assertStatus(Status.Code.DEADLINE_EXCEEDED,
+                    () -> call.accept(client.withDeadlineAfter(300, TimeUnit.MILLISECONDS)));
+            assertThat(reader.cancelledReads.tryAcquire(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
     private GetScheduleCatalogRequest.Builder catalogRequest() {
         return GetScheduleCatalogRequest.newBuilder()
                 .setFeedId(FeedId.newBuilder().setCityId("krakow").setSourceId("mpk")).setHash(HASH);
@@ -356,6 +375,8 @@ class ScheduleGrpcEndpointTest {
         private ScheduleCatalog catalog;
         private List<LinePattern> patterns = List.of();
         private List<String> serviceIds;
+        private boolean waitsForCancellation;
+        private final Semaphore cancelledReads = new Semaphore(0);
 
         @Override
         public ScheduleHash currentHash(pl.krktransit.schedule.domain.feed.FeedId feed) {
@@ -380,30 +401,43 @@ class ScheduleGrpcEndpointTest {
         }
 
         @Override
-        public List<ScheduleVersionSummary> availableVersions() {
-            read();
+        public List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) {
+            read(cancellation);
             return versions;
         }
 
         @Override
-        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash) {
+        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
+                                       QueryCancellation cancellation) {
             this.feed = feed;
-            read();
+            read(cancellation);
             return catalog;
         }
 
         @Override
         public List<LinePattern> linePatterns(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
-                                              String routeId, List<String> serviceIds) {
+                                              String routeId, List<String> serviceIds,
+                                              QueryCancellation cancellation) {
             this.feed = feed;
             this.serviceIds = serviceIds;
-            read();
+            read(cancellation);
             return patterns;
         }
 
-        private void read() {
+        private void read(QueryCancellation cancellation) {
+            if (waitsForCancellation) awaitCancellation(cancellation);
             entityReads++;
             if (storageFailure != null) throw new ImportFailure(storageFailure, "secret password");
+        }
+
+        private void awaitCancellation(QueryCancellation cancellation) {
+            var cancelled = new CountDownLatch(1);
+            try (var registration = cancellation.onCancel(cancelled::countDown)) {
+                if (cancelled.await(5, TimeUnit.SECONDS)) cancelledReads.release();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            cancellation.check();
         }
     }
 }

@@ -30,6 +30,8 @@ import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Timeout;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -38,6 +40,8 @@ import pl.krktransit.schedule.application.importing.PublicationOutcome;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.port.ScheduleWriter;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
+import pl.krktransit.schedule.application.querying.QueryCancelled;
 import pl.krktransit.schedule.application.querying.ResponseBudget;
 import pl.krktransit.schedule.application.querying.ResponseTooLarge;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
@@ -113,6 +117,9 @@ class ScheduleProjectionReadIT {
     private static final ScheduleHash THIRD = new ScheduleHash("c".repeat(64));
     private static final LocalDate MONDAY = LocalDate.of(2026, 10, 5);
     private static final List<String> EVERY_SERVICE = List.of();
+    private static final QueryCancellation ACTIVE = new QueryCancellation();
+    private static final String BLOCKED_QUERIES_SQL =
+            "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = 'relation'";
     private static final ScheduleCalendar NO_FILES = new ScheduleCalendar.Unavailable(CalendarIssue.MISSING_FILES);
     private static DataSource source;
 
@@ -159,7 +166,7 @@ class ScheduleProjectionReadIT {
         new PostgresSchedulePublication(source, CLOCK).publish(feed, FIRST,
                 writer -> load(writer, routes, stops, List.of(), List.of(), calendar));
 
-        assertThat(reader(0).catalog(feed, FIRST)).isEqualTo(new ScheduleCatalog(FIRST,
+        assertThat(reader(0).catalog(feed, FIRST, ACTIVE)).isEqualTo(new ScheduleCatalog(FIRST,
                 List.of(routes.get(2), routes.get(1), routes.get(0)),
                 List.of(stops.get(2), stops.get(1), stops.get(0)),
                 List.of(new ScheduleCatalog.Service("Weekday", List.of(MONDAY)),
@@ -176,14 +183,15 @@ class ScheduleProjectionReadIT {
         var reader = reader(1);
 
         for (FeedId feed : List.of(first, second)) {
-            assertThat(reader.catalog(feed, FIRST).lines()).extracting(Route::id).containsExactly(feed.scope("line"));
-            assertThat(tripIds(reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE)))
+            assertThat(reader.catalog(feed, FIRST, ACTIVE).lines()).extracting(Route::id)
+                    .containsExactly(feed.scope("line"));
+            assertThat(tripIds(reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE)))
                     .containsExactly(feed.scope("trip"));
         }
-        assertRefused(LookupFailure.Kind.VERSION_UNAVAILABLE, () -> reader.catalog(first, SECOND));
+        assertRefused(LookupFailure.Kind.VERSION_UNAVAILABLE, () -> reader.catalog(first, SECOND, ACTIVE));
         assertRefused(LookupFailure.Kind.VERSION_UNAVAILABLE,
-                () -> reader.linePatterns(first, SECOND, second.scope("line"), EVERY_SERVICE));
-        assertThatThrownBy(() -> reader.linePatterns(first, FIRST, second.scope("line"), EVERY_SERVICE))
+                () -> reader.linePatterns(first, SECOND, second.scope("line"), EVERY_SERVICE, ACTIVE));
+        assertThatThrownBy(() -> reader.linePatterns(first, FIRST, second.scope("line"), EVERY_SERVICE, ACTIVE))
                 .isInstanceOfSatisfying(LookupFailure.class,
                         failure -> assertThat(failure.kind()).isEqualTo(LookupFailure.Kind.ENTITY_NOT_FOUND))
                 .hasMessageNotContaining(second.sourceId());
@@ -228,22 +236,23 @@ class ScheduleProjectionReadIT {
                 calendar(MONDAY)));
         var stored = storedStopTimes(feed, "line");
 
-        var patterns = reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE);
+        var patterns = reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE);
 
         assertThat(stored).hasSize(4 + 3 + 2 + 2 + 2 + 400 * 4);
         assertThat(rebuiltStopTimes(patterns)).isEqualTo(stored);
         assertThat(patterns).extracting(pattern -> pattern.trips().getFirst().tripId())
                 .containsExactly("frequent0", "from zero", "no headsign", "same stop twice", "waiting");
-        assertThat(rebuiltStopTimes(reader(0).linePatterns(feed, FIRST, "line", List.of("weekend", "unknown"))))
+        assertThat(rebuiltStopTimes(reader(0).linePatterns(feed, FIRST, "line", List.of("weekend", "unknown"), ACTIVE)))
                 .isEqualTo(stored.stream().filter(row -> row.contains("|weekend|")).toList()).isNotEmpty();
-        assertThat(reader(0).linePatterns(feed, FIRST, "line", List.of("' OR 1=1 --", "{weekday}"))).isEmpty();
+        assertThat(reader(0).linePatterns(feed, FIRST, "line", List.of("' OR 1=1 --", "{weekday}"), ACTIVE)).isEmpty();
     }
 
     @Test
     void readsStartedBeforeTheSwapFinishOnOldRowsDespiteCleanup() throws Exception {
         assertFinishesOnOldRows(feed -> reader -> versionsOf(reader, List.of(feed)));
-        assertFinishesOnOldRows(feed -> reader -> reader.catalog(feed, FIRST));
-        assertFinishesOnOldRows(feed -> reader -> reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE));
+        assertFinishesOnOldRows(feed -> reader -> reader.catalog(feed, FIRST, ACTIVE));
+        assertFinishesOnOldRows(feed -> reader -> reader
+                .linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE));
     }
 
     @Test
@@ -284,14 +293,14 @@ class ScheduleProjectionReadIT {
         publish(feed, FIRST, 0, calendar(MONDAY));
         publish(feed, SECOND, 1, calendar(MONDAY));
 
-        assertThat(reader(24).catalog(feed, FIRST).lines()).hasSize(1);
-        assertThat(reader(24).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE)).hasSize(1);
+        assertThat(reader(24).catalog(feed, FIRST, ACTIVE).lines()).hasSize(1);
+        assertThat(reader(24).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE)).hasSize(1);
         assertRefused(LookupFailure.Kind.VERSION_UNAVAILABLE,
-                () -> reader(24 + 1).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE));
+                () -> reader(24 + 1).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE));
 
         publicationAt(24 + 1).purgeExpired(10_000);
         assertRefused(LookupFailure.Kind.VERSION_UNAVAILABLE,
-                () -> reader(24).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE));
+                () -> reader(24).linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE));
     }
 
     @Test
@@ -305,10 +314,10 @@ class ScheduleProjectionReadIT {
         assertThat(add(ADD_LONG_TRIP_CALLS_SQL, feed)).isEqualTo(20_000);
         var past = Clock.fixed(Instant.parse("2001-01-02T12:00:00Z"), ZoneOffset.UTC);
 
-        assertStopsEarly(560_000, past, ScheduleReader::availableVersions);
-        assertStopsEarly(20_000, CLOCK, reader -> reader.catalog(feed, FIRST));
+        assertStopsEarly(560_000, past, reader -> reader.availableVersions(ACTIVE));
+        assertStopsEarly(20_000, CLOCK, reader -> reader.catalog(feed, FIRST, ACTIVE));
         assertStopsEarly(20_000, CLOCK,
-                reader -> reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE));
+                reader -> reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE));
     }
 
     @Test
@@ -319,7 +328,7 @@ class ScheduleProjectionReadIT {
         assertThat(add(ADD_VERY_LONG_TRIP_CALLS_SQL, feed)).isEqualTo(20_000);
 
         assertStopsEarly(20_000, CLOCK,
-                reader -> reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE));
+                reader -> reader.linePatterns(feed, FIRST, feed.scope("line"), EVERY_SERVICE, ACTIVE));
     }
 
     @Test
@@ -328,7 +337,8 @@ class ScheduleProjectionReadIT {
         publishTrips(feed, "x".repeat(2_000_000), 500, "trip");
         var observed = ObservedDataSource.countingRows(source);
 
-        var patterns = new PostgresScheduleReader(observed, CLOCK).linePatterns(feed, FIRST, "line", EVERY_SERVICE);
+        var patterns = new PostgresScheduleReader(observed, CLOCK)
+                .linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE);
 
         assertThat(patterns).singleElement().satisfies(pattern -> assertThat(pattern.stops()).hasSize(500));
         assertThat(observed.batchSizes()).hasSize(2);
@@ -357,6 +367,43 @@ class ScheduleProjectionReadIT {
         assertThat(refusedCatalog(feed).batchSizes()).hasSize(3);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"schedule_versions", "routes", "stop_times"})
+    void cancellationEndsAQueryBlockedInPostgres(String table) throws Exception {
+        FeedId feed = uniqueFeed();
+        publishTrips(feed, null, 2, "trip");
+        var cancellation = new QueryCancellation();
+        try (var lock = source.getConnection(); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            lock.setAutoCommit(false);
+            try (var statement = lock.prepareStatement(
+                    "LOCK TABLE gtfs_schedule." + table + " IN ACCESS EXCLUSIVE MODE")) {
+                statement.execute();
+            }
+            var result = executor.submit(
+                    () -> reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE, cancellation));
+            try {
+                awaitBlockedQueries(1);
+                cancellation.cancel();
+                assertThatThrownBy(() -> result.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(QueryCancelled.class);
+                awaitBlockedQueries(0);
+            } finally {
+                lock.rollback();
+            }
+        }
+        assertThat(reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE)).hasSize(1);
+    }
+
+    @Test
+    void cancellationBetweenQueriesStopsTheNextOne() {
+        FeedId feed = uniqueFeed();
+        publishTrips(feed, null, 2, "trip");
+        var cancellation = new QueryCancellation();
+        cancellation.cancel();
+
+        assertThatThrownBy(() -> reader(0).catalog(feed, FIRST, cancellation)).isInstanceOf(QueryCancelled.class);
+        assertThatThrownBy(() -> reader(0).availableVersions(cancellation)).isInstanceOf(QueryCancelled.class);
+    }
+
     @Test
     void ordinaryRowsAreReadInFullBatches() {
         FeedId feed = uniqueFeed();
@@ -364,9 +411,9 @@ class ScheduleProjectionReadIT {
         var observed = ObservedDataSource.countingRows(source);
         var reader = new PostgresScheduleReader(observed, CLOCK);
 
-        assertThat(reader.catalog(feed, FIRST).stops()).hasSize(1_200);
+        assertThat(reader.catalog(feed, FIRST, ACTIVE).stops()).hasSize(1_200);
         assertThat(observed.batchSizes().get(3)).startsWith(500, 500, 200);
-        assertThat(reader.linePatterns(feed, FIRST, "line", EVERY_SERVICE)).hasSize(1);
+        assertThat(reader.linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE)).hasSize(1);
         assertThat(observed.batchSizes().getLast()).startsWith(500, 500, 500, 500, 400);
     }
 
@@ -382,7 +429,7 @@ class ScheduleProjectionReadIT {
         }
         publishLine(feed, List.of(stop("s"), stop(longId)), trips, stopTimes);
 
-        var observed = refusedRead(CLOCK, reader -> reader.linePatterns(feed, FIRST, "line", EVERY_SERVICE));
+        var observed = refusedRead(CLOCK, reader -> reader.linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE));
 
         assertThat(observed.readRows()).isBetween(10_000, 13_000);
     }
@@ -394,10 +441,25 @@ class ScheduleProjectionReadIT {
 
         var observed = ObservedDataSource.countingRows(source);
 
-        var patterns = new PostgresScheduleReader(observed, CLOCK).linePatterns(feed, FIRST, "line", EVERY_SERVICE);
+        var patterns = new PostgresScheduleReader(observed, CLOCK)
+                .linePatterns(feed, FIRST, "line", EVERY_SERVICE, ACTIVE);
 
         assertThat(tripIds(patterns)).containsExactly("first", "second", "third");
         assertThat(observed.batchSizes().getLast()).startsWith(3, 3);
+    }
+
+    private static void awaitBlockedQueries(int expected) throws SQLException, InterruptedException {
+        try (var connection = source.getConnection();
+             var statement = connection.prepareStatement(BLOCKED_QUERIES_SQL)) {
+            for (int attempt = 0; attempt < 100; attempt++) {
+                try (var result = statement.executeQuery()) {
+                    result.next();
+                    if (result.getInt(1) == expected) return;
+                }
+                Thread.sleep(50);
+            }
+        }
+        throw new AssertionError("Expected " + expected + " blocked queries");
     }
 
     private static void assertStopsEarly(int allRows, Clock clock, Consumer<ScheduleReader> read) {
@@ -419,7 +481,7 @@ class ScheduleProjectionReadIT {
     private static ObservedDataSource refusedCatalog(FeedId feed) {
         var observed = ObservedDataSource.countingRows(source);
 
-        assertThatThrownBy(() -> new PostgresScheduleReader(observed, CLOCK).catalog(feed, FIRST))
+        assertThatThrownBy(() -> new PostgresScheduleReader(observed, CLOCK).catalog(feed, FIRST, ACTIVE))
                 .isInstanceOf(ResponseTooLarge.class);
         return observed;
     }
@@ -463,7 +525,7 @@ class ScheduleProjectionReadIT {
     }
 
     private static List<ScheduleVersionSummary> versionsOf(ScheduleReader reader, List<FeedId> feeds) {
-        return reader.availableVersions().stream().filter(version -> feeds.contains(version.feed())).toList();
+        return reader.availableVersions(ACTIVE).stream().filter(version -> feeds.contains(version.feed())).toList();
     }
 
     private static List<String> tripIds(List<LinePattern> patterns) {
@@ -509,8 +571,8 @@ class ScheduleProjectionReadIT {
 
     private static void assertBothRefused(LookupFailure.Kind kind, ScheduleReader reader, FeedId feed,
                                           ScheduleHash hash) {
-        assertRefused(kind, () -> reader.catalog(feed, hash));
-        assertRefused(kind, () -> reader.linePatterns(feed, hash, "unknown line", EVERY_SERVICE));
+        assertRefused(kind, () -> reader.catalog(feed, hash, ACTIVE));
+        assertRefused(kind, () -> reader.linePatterns(feed, hash, "unknown line", EVERY_SERVICE, ACTIVE));
     }
 
     private static void assertRefused(LookupFailure.Kind kind, Runnable read) {
