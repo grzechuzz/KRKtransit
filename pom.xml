@@ -27,6 +27,8 @@
         <module>live-vehicles-service</module>
         <module>prediction-contracts</module>
         <module>public-api-service</module>
+        <module>journey-planner-contracts</module>
+        <module>journey-planner-service</module>
     </modules>
     <properties>
         <java.version>25</java.version>
@@ -37,6 +39,7 @@
         <archunit.version>1.5.1</archunit.version>
         <bucket4j.version>8.21.0</bucket4j.version>
         <springdoc.version>3.2.0</springdoc.version>
+        <naviqore.version>5.0.1</naviqore.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -89,6 +92,16 @@
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
                 <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>pl.krktransit</groupId>
+                <artifactId>journey-planner-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.naviqore</groupId>
+                <artifactId>naviqore-raptor</artifactId>
+                <version>${naviqore.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

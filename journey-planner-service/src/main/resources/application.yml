@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: journey-planner-service
+  main:
+    web-application-type: none
+  grpc:
+    server:
+      address: ${JOURNEY_PLANNER_GRPC_ADDRESS:127.0.0.1}
+      port: ${JOURNEY_PLANNER_GRPC_PORT:9094}
+      inbound:
+        message:
+          max-size: 16KB
+      reflection:
+        enabled: false
+      shutdown:
+        grace-period: 10s
+    client:
+      channel:
+        default:
+          inbound:
+            message:
+              max-size: 8MB
+          ssl:
+            enabled: false
+
+logging:
+  level:
+    org.naviqore: WARN
+    io.grpc.internal.ManagedChannelImpl: ERROR
+    io.grpc.netty.NettyClientHandler: INFO
+    io.grpc.netty.NettyServerHandler: INFO
+    org.springframework.context.annotation.AnnotationConfigApplicationContext: ERROR
+
+journey-planner:
+  feeds:
+    - city-id: krakow
+      source-id: mpk-bus
+    - city-id: krakow
+      source-id: mobilis-bus
+    - city-id: krakow
+      source-id: mpk-tram
+  refresh-interval: 30s
+  maximum-trips: ${JOURNEY_PLANNER_MAXIMUM_TRIPS:200000}
+  maximum-stop-times: ${JOURNEY_PLANNER_MAXIMUM_STOP_TIMES:4000000}
+  grpc-token: ${JOURNEY_PLANNER_GRPC_TOKEN:}
+  schedule:
+    address: ${JOURNEY_PLANNER_SCHEDULE_ADDRESS:static://127.0.0.1:9090}
+    token: ${JOURNEY_PLANNER_SCHEDULE_TOKEN:}

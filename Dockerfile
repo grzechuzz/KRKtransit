@@ -13,6 +13,8 @@ COPY live-vehicles-contracts live-vehicles-contracts
 COPY live-vehicles-service live-vehicles-service
 COPY prediction-contracts prediction-contracts
 COPY public-api-service public-api-service
+COPY journey-planner-contracts journey-planner-contracts
+COPY journey-planner-service journey-planner-service
 ARG IMAGE_REBUILD_EPOCH=0
 RUN --mount=type=cache,id=krktransit-maven,target=/root/.m2,sharing=locked \
     test -n "$IMAGE_REBUILD_EPOCH" && \

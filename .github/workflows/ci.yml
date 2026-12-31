@@ -50,6 +50,7 @@ jobs:
           - stop-events-service
           - live-vehicles-service
           - realtime-ingestion-service
+          - journey-planner-service
           - prediction-service
     steps:
       - name: Check out repository

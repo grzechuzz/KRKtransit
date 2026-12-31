@@ -1,0 +1,2 @@
+org.springframework.boot.SpringBootExceptionReporter=\
+pl.krktransit.journeyplanner.bootstrap.StartupFailureReporter

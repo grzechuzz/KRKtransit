@@ -1,0 +1,155 @@
+syntax = "proto3";
+
+package krktransit.journeyplanner.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "pl.krktransit.journeyplanner.contracts.v1";
+option java_outer_classname = "JourneyPlannerServiceProto";
+
+service JourneyPlannerService {
+  rpc SearchJourneys(SearchJourneysRequest) returns (SearchJourneysResponse);
+}
+
+message FeedId {
+  optional string city_id = 1;
+  optional string source_id = 2;
+}
+
+message Point {
+  optional double latitude = 1;
+  optional double longitude = 2;
+}
+
+message Endpoint {
+  oneof kind {
+    string stop_group = 1;
+    string stop_code = 2;
+    Point point = 3;
+  }
+}
+
+enum TimeMode {
+  TIME_MODE_UNSPECIFIED = 0;
+  TIME_MODE_DEPART_AT = 1;
+  TIME_MODE_ARRIVE_BY = 2;
+}
+
+enum Preference {
+  PREFERENCE_UNSPECIFIED = 0;
+  PREFERENCE_FASTEST = 1;
+  PREFERENCE_FEWER_TRANSFERS = 2;
+  PREFERENCE_LESS_WALKING = 3;
+}
+
+message SearchJourneysRequest {
+  Endpoint origin = 1;
+  Endpoint destination = 2;
+  google.protobuf.Timestamp time = 3;
+  optional TimeMode mode = 4;
+  optional int32 maximum_transfers = 5;
+  optional int32 maximum_walk_meters = 6;
+  optional Preference preference = 7;
+}
+
+enum TimeSource {
+  TIME_SOURCE_UNSPECIFIED = 0;
+  TIME_SOURCE_MODEL = 1;
+  TIME_SOURCE_OPERATOR = 2;
+  TIME_SOURCE_ESTIMATE = 3;
+  TIME_SOURCE_SCHEDULE = 4;
+}
+
+message StopTime {
+  google.protobuf.Timestamp scheduled = 1;
+  google.protobuf.Timestamp expected = 2;
+  optional TimeSource source = 3;
+}
+
+message TripRef {
+  FeedId feed_id = 1;
+  optional string hash = 2;
+  optional string service_date = 3;
+  optional string trip_id = 4;
+  optional string fingerprint = 5;
+}
+
+message RideStop {
+  optional int32 stop_sequence = 1;
+  optional string stop_id = 2;
+  optional string stop_code = 3;
+  optional string stop_name = 4;
+  optional string stop_desc = 5;
+  Point point = 6;
+  StopTime arrival = 7;
+  StopTime departure = 8;
+  optional bool boarding_on_request = 9;
+  optional bool alighting_on_request = 10;
+}
+
+message RideLeg {
+  TripRef trip = 1;
+  optional string line_number = 2;
+  optional string headsign = 3;
+  repeated RideStop stops = 4;
+  optional string shape_id = 5;
+}
+
+enum TransferState {
+  TRANSFER_STATE_UNSPECIFIED = 0;
+  TRANSFER_STATE_OK = 1;
+  TRANSFER_STATE_SHORT = 2;
+  TRANSFER_STATE_MISSED = 3;
+}
+
+message Transfer {
+  optional int32 walk_seconds = 1;
+  optional int32 slack_seconds = 2;
+  optional TransferState state = 3;
+  optional bool schedule_based = 4;
+}
+
+message Journey {
+  repeated RideLeg rides = 1;
+  repeated Transfer transfers = 2;
+}
+
+message JourneyCard {
+  Journey journey = 1;
+  repeated Journey other_departures = 2;
+}
+
+enum SearchStatus {
+  SEARCH_STATUS_UNSPECIFIED = 0;
+  SEARCH_STATUS_OK = 1;
+  SEARCH_STATUS_NO_CONNECTION_IN_RANGE = 2;
+  SEARCH_STATUS_TIMETABLE_UNAVAILABLE = 3;
+  SEARCH_STATUS_DATE_OUT_OF_RANGE = 4;
+  SEARCH_STATUS_NO_WALKING_ACCESS = 5;
+  SEARCH_STATUS_SEARCH_LIMIT_REACHED = 6;
+  SEARCH_STATUS_STOP_NOT_SERVED = 7;
+}
+
+enum NoticeType {
+  NOTICE_TYPE_UNSPECIFIED = 0;
+  NOTICE_TYPE_CARRIER_WITHOUT_TRIPS = 1;
+  NOTICE_TYPE_CARRIER_NOT_COVERED = 2;
+  NOTICE_TYPE_CARRIER_TIMETABLE_UNAVAILABLE = 3;
+}
+
+message Notice {
+  optional NoticeType type = 1;
+  FeedId feed_id = 2;
+  optional string service_date = 3;
+}
+
+message SearchJourneysResponse {
+  repeated JourneyCard cards = 1;
+  optional SearchStatus status = 2;
+  repeated Notice notices = 3;
+  google.protobuf.Timestamp snapshot_time = 4;
+  optional bool incomplete_range = 5;
+  google.protobuf.Timestamp searched_from = 6;
+  google.protobuf.Timestamp searched_to = 7;
+}
