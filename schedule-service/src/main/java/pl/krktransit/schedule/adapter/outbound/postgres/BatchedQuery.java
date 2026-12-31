@@ -9,7 +9,6 @@ import pl.krktransit.schedule.application.querying.ResponseBudget;
 import pl.krktransit.schedule.application.querying.ResponseTooLarge;
 
 final class BatchedQuery {
-    private static final System.Logger LOG = System.getLogger(BatchedQuery.class.getName());
     private static final int BATCH_ROWS = 500;
 
     private final Connection connection;
@@ -44,18 +43,8 @@ final class BatchedQuery {
     }
 
     private ResultSet execute(PreparedStatement statement) throws SQLException {
-        try (var registration = cancellation.onCancel(() -> cancel(statement))) {
-            cancellation.check();
-            return statement.executeQuery();
-        }
-    }
-
-    private static void cancel(PreparedStatement statement) {
-        try {
-            statement.cancel();
-        } catch (SQLException failure) {
-            LOG.log(System.Logger.Level.WARNING, "Failed to cancel schedule query", failure);
-        }
+        cancellation.check();
+        return statement.executeQuery();
     }
 
     private PreparedStatement prepare(String sql, Parameters parameters) throws SQLException {

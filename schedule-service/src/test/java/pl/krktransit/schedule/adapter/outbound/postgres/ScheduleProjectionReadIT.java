@@ -30,6 +30,8 @@ import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.Timeout;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -116,9 +118,8 @@ class ScheduleProjectionReadIT {
     private static final LocalDate MONDAY = LocalDate.of(2026, 10, 5);
     private static final List<String> EVERY_SERVICE = List.of();
     private static final QueryCancellation ACTIVE = new QueryCancellation();
-    private static final String LOCK_STOP_TIMES_SQL = "LOCK TABLE gtfs_schedule.stop_times IN ACCESS EXCLUSIVE MODE";
     private static final String BLOCKED_QUERIES_SQL =
-            "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'gtfs_schedule.stop_times'::regclass";
+            "SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype = 'relation'";
     private static final ScheduleCalendar NO_FILES = new ScheduleCalendar.Unavailable(CalendarIssue.MISSING_FILES);
     private static DataSource source;
 
@@ -366,14 +367,18 @@ class ScheduleProjectionReadIT {
         assertThat(refusedCatalog(feed).batchSizes()).hasSize(3);
     }
 
-    @Test
-    void cancellationEndsAQueryBlockedInPostgres() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"schedule_versions", "routes", "stop_times"})
+    void cancellationEndsAQueryBlockedInPostgres(String table) throws Exception {
         FeedId feed = uniqueFeed();
         publishTrips(feed, null, 2, "trip");
         var cancellation = new QueryCancellation();
         try (var lock = source.getConnection(); var executor = Executors.newVirtualThreadPerTaskExecutor()) {
             lock.setAutoCommit(false);
-            try (var statement = lock.prepareStatement(LOCK_STOP_TIMES_SQL)) { statement.execute(); }
+            try (var statement = lock.prepareStatement(
+                    "LOCK TABLE gtfs_schedule." + table + " IN ACCESS EXCLUSIVE MODE")) {
+                statement.execute();
+            }
             var result = executor.submit(
                     () -> reader(0).linePatterns(feed, FIRST, "line", EVERY_SERVICE, cancellation));
             try {
