@@ -18,6 +18,7 @@ import javax.sql.DataSource;
 import pl.krktransit.schedule.application.port.ScheduleReader;
 import pl.krktransit.schedule.application.querying.GeometryPoint;
 import pl.krktransit.schedule.application.querying.LookupFailure;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
 import pl.krktransit.schedule.application.querying.ScheduleVersionSummary;
 import pl.krktransit.schedule.application.querying.ShapeContext;
@@ -362,18 +363,19 @@ public final class PostgresScheduleReader implements ScheduleReader {
     }
 
     @Override
-    public List<ScheduleVersionSummary> availableVersions() {
-        return projections.availableVersions();
+    public List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) {
+        return projections.availableVersions(cancellation);
     }
 
     @Override
-    public ScheduleCatalog catalog(FeedId feed, ScheduleHash hash) {
-        return projections.catalog(feed, hash);
+    public ScheduleCatalog catalog(FeedId feed, ScheduleHash hash, QueryCancellation cancellation) {
+        return projections.catalog(feed, hash, cancellation);
     }
 
     @Override
-    public List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds) {
-        return projections.linePatterns(feed, hash, routeId, serviceIds);
+    public List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String routeId, List<String> serviceIds,
+                                          QueryCancellation cancellation) {
+        return projections.linePatterns(feed, hash, routeId, serviceIds, cancellation);
     }
 
     private static LookupFailure entityMissing(String message) {

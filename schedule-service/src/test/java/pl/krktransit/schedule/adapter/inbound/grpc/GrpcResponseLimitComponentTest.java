@@ -24,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import pl.krktransit.schedule.application.port.ScheduleReader;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ResponseTooLarge;
 import pl.krktransit.schedule.application.querying.ScheduleCatalog;
 import pl.krktransit.schedule.application.querying.ScheduleQueries;
@@ -129,7 +130,8 @@ class GrpcResponseLimitComponentTest {
         private volatile int descriptionLength;
 
         @Override
-        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash) {
+        public ScheduleCatalog catalog(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
+                                       QueryCancellation cancellation) {
             reads.incrementAndGet();
             var stop = new Stop("stop", "Stop", null, "x".repeat(descriptionLength), null, null);
             return new ScheduleCatalog(hash, List.of(), List.of(stop), List.of());
@@ -137,7 +139,8 @@ class GrpcResponseLimitComponentTest {
 
         @Override
         public List<LinePattern> linePatterns(pl.krktransit.schedule.domain.feed.FeedId feed, ScheduleHash hash,
-                                              String routeId, List<String> serviceIds) {
+                                              String routeId, List<String> serviceIds,
+                                              QueryCancellation cancellation) {
             throw new ResponseTooLarge(5_000_000);
         }
 
@@ -162,7 +165,7 @@ class GrpcResponseLimitComponentTest {
         }
 
         @Override
-        public List<ScheduleVersionSummary> availableVersions() {
+        public List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) {
             throw new AssertionError();
         }
     }

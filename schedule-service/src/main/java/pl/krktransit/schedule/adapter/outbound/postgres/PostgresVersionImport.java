@@ -10,6 +10,8 @@ import pl.krktransit.schedule.application.port.ScheduleWriter;
 import pl.krktransit.schedule.domain.schedule.ScheduleHash;
 
 final class PostgresVersionImport {
+    private static final String ANALYZE_SQL = "ANALYZE gtfs_schedule.trips, gtfs_schedule.stop_times";
+
     private record ImportedVersion(long versionKey, PostgresCalendarWriter.WrittenCalendar calendar) {}
 
     private final Connection connection;
@@ -52,7 +54,14 @@ final class PostgresVersionImport {
         load.accept(writer);
         var calendar = writer.writtenCalendar();
         PostgresVersions.completeProjection(connection, versionKey, calendar.issue());
+        refreshStatistics();
         PostgresFailures.requireNotInterrupted();
         return new ImportedVersion(versionKey, calendar);
+    }
+
+    private void refreshStatistics() throws SQLException {
+        try (var statement = connection.prepareStatement(ANALYZE_SQL)) {
+            statement.execute();
+        }
     }
 }

@@ -4,29 +4,37 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.application.querying.ResponseBudget;
 import pl.krktransit.schedule.application.querying.ResponseTooLarge;
 
 final class BatchedQuery {
+    private static final System.Logger LOG = System.getLogger(BatchedQuery.class.getName());
     private static final int BATCH_ROWS = 500;
 
-    private BatchedQuery() {}
+    private final Connection connection;
+    private final QueryCancellation cancellation;
 
-    static void forEach(Connection connection, String sql, Parameters parameters, RowReader reader) throws SQLException {
-        try (var statement = prepare(connection, sql, parameters); var rows = statement.executeQuery()) {
+    BatchedQuery(Connection connection, QueryCancellation cancellation) {
+        this.connection = connection;
+        this.cancellation = cancellation;
+    }
+
+    void forEach(String sql, Parameters parameters, RowReader reader) throws SQLException {
+        try (var statement = prepare(sql, parameters); var rows = execute(statement)) {
             while (rows.next()) reader.read(rows);
         }
     }
 
-    static void forEachSized(Connection connection, String rowSizesSql, String sql, Parameters parameters,
-                             RowReader reader) throws SQLException {
-        try (var sizesStatement = prepare(connection, rowSizesSql, parameters);
-             var sizes = sizesStatement.executeQuery();
-             var statement = prepare(connection, sql, parameters)) {
+    void forEachSized(String rowSizesSql, String sql, Parameters parameters, RowReader reader) throws SQLException {
+        try (var sizesStatement = prepare(rowSizesSql, parameters);
+             var sizes = execute(sizesStatement);
+             var statement = prepare(sql, parameters)) {
             int batchRows = nextBatchRows(sizes);
             statement.setFetchSize(batchRows);
-            try (var rows = statement.executeQuery()) {
+            try (var rows = execute(statement)) {
                 while (batchRows > 0) {
+                    cancellation.check();
                     readBatch(rows, batchRows, reader);
                     batchRows = nextBatchRows(sizes);
                     rows.setFetchSize(batchRows);
@@ -35,8 +43,22 @@ final class BatchedQuery {
         }
     }
 
-    private static PreparedStatement prepare(Connection connection, String sql, Parameters parameters)
-            throws SQLException {
+    private ResultSet execute(PreparedStatement statement) throws SQLException {
+        try (var registration = cancellation.onCancel(() -> cancel(statement))) {
+            cancellation.check();
+            return statement.executeQuery();
+        }
+    }
+
+    private static void cancel(PreparedStatement statement) {
+        try {
+            statement.cancel();
+        } catch (SQLException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Failed to cancel schedule query", failure);
+        }
+    }
+
+    private PreparedStatement prepare(String sql, Parameters parameters) throws SQLException {
         var statement = connection.prepareStatement(sql);
         try {
             statement.setFetchSize(BATCH_ROWS);

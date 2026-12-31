@@ -28,9 +28,11 @@ class ScheduleQueriesTest {
         @Override public ScheduleHash currentHash(FeedId feed) { throw new AssertionError(); }
         @Override public TripContext tripContext(ScheduleHash hash, String trip) { throw new AssertionError(); }
         @Override public ShapeContext shape(ScheduleHash hash, String shape) { throw new AssertionError(); }
-        @Override public List<ScheduleVersionSummary> availableVersions() { throw new AssertionError(); }
-        @Override public ScheduleCatalog catalog(FeedId feed, ScheduleHash hash) { throw new AssertionError(); }
+        @Override public List<ScheduleVersionSummary> availableVersions(QueryCancellation cancellation) { throw new AssertionError(); }
+        @Override public ScheduleCatalog catalog(FeedId feed, ScheduleHash hash,
+                                       QueryCancellation cancellation) { throw new AssertionError(); }
         @Override public List<LinePattern> linePatterns(FeedId feed, ScheduleHash hash, String route,
-                                                        List<String> services) { throw new AssertionError(); }
+                                                        List<String> services,
+                                              QueryCancellation cancellation) { throw new AssertionError(); }
     }
 }

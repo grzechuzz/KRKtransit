@@ -28,6 +28,7 @@ import pl.krktransit.schedule.adapter.outbound.gtfscsv.StreamingGtfsParser;
 import pl.krktransit.schedule.application.importing.OutdatedVersion;
 import pl.krktransit.schedule.application.importing.PublicationOutcome;
 import pl.krktransit.schedule.application.port.ScheduleWriter;
+import pl.krktransit.schedule.application.querying.QueryCancellation;
 import pl.krktransit.schedule.bootstrap.MigrationCommand;
 import pl.krktransit.schedule.domain.feed.FeedId;
 import pl.krktransit.schedule.domain.schedule.ProjectionState;
@@ -73,8 +74,12 @@ class ScheduleRuntimePermissionsIT {
                 'MAINTAIN', 'SELECT WITH GRANT OPTION', 'INSERT WITH GRANT OPTION', 'UPDATE WITH GRANT OPTION',
                 'DELETE WITH GRANT OPTION']) AS p(name)
             WHERE c.relnamespace = 'gtfs_schedule'::regnamespace
-                AND c.relname IN ('service_days', 'schedule_days', 'flyway_schema_history')
+                AND c.relname IN ('service_days', 'schedule_days', 'trips', 'stop_times', 'flyway_schema_history')
             GROUP BY c.relname ORDER BY c.relname
+            """;
+    private static final String ANALYZED_ROWS_SQL = """
+            SELECT relname || ':' || reltuples::bigint FROM pg_class
+            WHERE oid IN ('gtfs_schedule.trips'::regclass, 'gtfs_schedule.stop_times'::regclass) ORDER BY relname
             """;
     private static final String READ_HISTORY_SQL = "SELECT * FROM gtfs_schedule.flyway_schema_history";
     private static final String READ_STOP_EVENTS_SQL = "SELECT * FROM stop_events.events";
@@ -142,8 +147,10 @@ class ScheduleRuntimePermissionsIT {
     @Test
     void runtimeRoleGainsOnlyDataPrivileges() throws SQLException {
         assertThat(values(POSTGRES.dataSource(), EFFECTIVE_PRIVILEGES_SQL)).containsExactly(
-                "flyway_schema_history:none", "schedule_days:DELETE,INSERT,SELECT,UPDATE",
-                "service_days:DELETE,INSERT,SELECT,UPDATE");
+                "flyway_schema_history:none", "schedule_days:DELETE,INSERT,MAINTAIN,SELECT,UPDATE",
+                "service_days:DELETE,INSERT,MAINTAIN,SELECT,UPDATE",
+                "stop_times:DELETE,INSERT,MAINTAIN,SELECT,UPDATE",
+                "trips:DELETE,INSERT,MAINTAIN,SELECT,UPDATE");
         for (var sql : List.of(READ_HISTORY_SQL, READ_STOP_EVENTS_SQL, CREATE_TABLE_SQL, ALTER_TABLE_SQL,
                 TRUNCATE_TABLE_SQL, DROP_TABLE_SQL)) {
             assertThatThrownBy(() -> execute(runtime, sql)).as(sql).isInstanceOfSatisfying(SQLException.class,
@@ -161,6 +168,7 @@ class ScheduleRuntimePermissionsIT {
 
         assertThat(publication.publish(FEED, FIRST, load)).isEqualTo(PublicationOutcome.PUBLISHED);
         assertThat(publication.publish(FEED, SECOND, load)).isEqualTo(PublicationOutcome.PUBLISHED);
+        assertThat(values(POSTGRES.dataSource(), ANALYZED_ROWS_SQL)).containsExactly("stop_times:6", "trips:2");
         execute(runtime, OUTDATE_VERSIONS_SQL);
         assertThat(publication.outdatedVersions()).extracting(OutdatedVersion::hash).containsExactly(SECOND, FIRST);
         for (var version : publication.outdatedVersions()) {
@@ -176,10 +184,10 @@ class ScheduleRuntimePermissionsIT {
         assertThat(values(runtime, DAYS_SQL)).hasSize(5 + 7);
         var reader = new PostgresScheduleReader(runtime, Clock.fixed(expiry, ZoneOffset.UTC));
         assertThat(reader.currentHash(FEED)).isEqualTo(SECOND);
-        assertThat(reader.availableVersions()).singleElement().satisfies(
+        assertThat(reader.availableVersions(new QueryCancellation())).singleElement().satisfies(
                 version -> assertThat(version.state()).isEqualTo(ProjectionState.READY));
-        assertThat(reader.catalog(FEED, SECOND).services()).hasSize(1);
-        assertThat(reader.linePatterns(FEED, SECOND, FEED.scope("R01"), List.of())).hasSize(1);
+        assertThat(reader.catalog(FEED, SECOND, new QueryCancellation()).services()).hasSize(1);
+        assertThat(reader.linePatterns(FEED, SECOND, FEED.scope("R01"), List.of(), new QueryCancellation())).hasSize(1);
     }
 
     private static PostgresSchedulePublication publicationAt(Instant now) {

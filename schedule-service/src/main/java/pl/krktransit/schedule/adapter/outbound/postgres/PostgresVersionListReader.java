@@ -1,6 +1,5 @@
 package pl.krktransit.schedule.adapter.outbound.postgres;
 
-import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -28,18 +27,18 @@ final class PostgresVersionListReader {
             + "ORDER BY f.city_id COLLATE \"C\", f.source_id COLLATE \"C\", v.superseded_at DESC NULLS FIRST, "
             + "v.version_key DESC, d.service_date";
 
-    private final Connection connection;
+    private final BatchedQuery query;
     private final Duration retention;
     private final ResponseBudget budget = new ResponseBudget();
     private final Map<Long, ListedVersion> versions = new LinkedHashMap<>();
 
-    PostgresVersionListReader(Connection connection, Duration retention) {
-        this.connection = connection;
+    PostgresVersionListReader(BatchedQuery query, Duration retention) {
+        this.query = query;
         this.retention = retention;
     }
 
     List<ScheduleVersionSummary> read(Instant retentionCutoff) throws SQLException {
-        BatchedQuery.forEach(connection, AVAILABLE_VERSIONS_SQL, statement -> {
+        query.forEach(AVAILABLE_VERSIONS_SQL, statement -> {
             statement.setInt(1, ProjectionState.CURRENT_FORMAT);
             statement.setTimestamp(2, Timestamp.from(retentionCutoff));
         }, this::addRow);
