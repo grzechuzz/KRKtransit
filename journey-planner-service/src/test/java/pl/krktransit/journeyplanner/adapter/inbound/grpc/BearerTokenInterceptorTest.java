@@ -19,7 +19,7 @@ class BearerTokenInterceptorTest {
     private final PlannerServer server = new PlannerServer((_, _) -> {
         searches.incrementAndGet();
         return new SearchResult(SearchStatus.TIMETABLE_UNAVAILABLE, List.of(), List.of(), Optional.empty(), false,
-                Optional.empty());
+                Optional.empty(), Optional.empty());
     });
 
     @AfterEach

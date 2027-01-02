@@ -35,6 +35,7 @@ import pl.krktransit.journeyplanner.domain.timetable.StopKey;
 import pl.krktransit.journeyplanner.domain.timetable.VersionId;
 import pl.krktransit.journeyplanner.support.FakeScheduleService;
 import pl.krktransit.journeyplanner.support.MutableClock;
+import pl.krktransit.journeyplanner.support.MutableNanoTime;
 import pl.krktransit.journeyplanner.support.SyntheticTimetable;
 
 final class SearchedPlanner implements AutoCloseable {
@@ -46,6 +47,7 @@ final class SearchedPlanner implements AutoCloseable {
 
     final FakeScheduleService schedule = new FakeScheduleService();
     final MutableClock clock = new MutableClock(at("0:10"));
+    final MutableNanoTime nanoTime = new MutableNanoTime();
     final CurrentTimetable current = new CurrentTimetable();
     final List<Instant> slices = new ArrayList<>();
     Runnable afterSlice = () -> { };
@@ -129,13 +131,13 @@ final class SearchedPlanner implements AutoCloseable {
     }
 
     SearchBudget budget() {
-        return SearchBudget.startingNow(clock, BUDGET, () -> disconnected);
+        return SearchBudget.startingNow(nanoTime, BUDGET, () -> disconnected);
     }
 
     void exhaustBudgetAfter(int count) {
         afterSlice = () -> {
             if (slices.size() == count) {
-                clock.advance(BUDGET);
+                nanoTime.advance(BUDGET);
             }
         };
     }

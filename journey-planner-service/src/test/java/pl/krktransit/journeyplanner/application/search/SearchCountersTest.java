@@ -23,7 +23,7 @@ class SearchCountersTest {
 
     @Test
     void countsCoverOnlyTheTimeSinceThePreviousReading() {
-        counters.ended(empty(SearchStatus.NO_CONNECTION_IN_RANGE), QUICK, false);
+        counters.ended(empty(SearchStatus.NO_CONNECTION_IN_RANGE), QUICK);
         counters.refusedAsBusy();
 
         SearchTotals first = counters.drain();
@@ -38,7 +38,7 @@ class SearchCountersTest {
     void computeTimesAreCumulativeWithInclusiveLimits() {
         LongStream.of(0, 100_000, 100_001, 300_000, 300_001, 1_000_000, 1_000_001)
                 .mapToObj(micros -> Duration.of(micros, ChronoUnit.MICROS))
-                .forEach(computed -> counters.ended(empty(SearchStatus.STOP_NOT_SERVED), computed, false));
+                .forEach(computed -> counters.ended(empty(SearchStatus.STOP_NOT_SERVED), computed));
 
         assertThat(counters.drain().computeTimes()).isEqualTo(new ComputeTimes(2, 4, 6, 1));
     }
@@ -46,22 +46,23 @@ class SearchCountersTest {
     @Test
     void busyRefusalsAndInvalidRequestsAreNotSearches() {
         counters.refusedAsBusy();
-        counters.ended(new SearchOutcome.Refused(SearchRejected.Reason.UNKNOWN_STOP), QUICK, true);
+        counters.ended(new SearchOutcome.Refused(SearchRejected.Reason.UNKNOWN_STOP), QUICK);
 
         assertThat(counters.drain()).isEqualTo(new SearchTotals(0, 0, 0, 0, 1, new ComputeTimes(0, 0, 0, 0), 0));
     }
 
     @Test
     void failedSearchIsAnEndedSearch() {
-        counters.ended(new SearchOutcome.Failed(), QUICK, true);
+        counters.ended(new SearchOutcome.Failed(), QUICK);
 
         assertThat(counters.drain()).isEqualTo(new SearchTotals(1, 0, 1, 0, 0, new ComputeTimes(1, 1, 1, 0), 0));
     }
 
     @ParameterizedTest
-    @CsvSource({"SEARCH_LIMIT_REACHED, true, 1", "SEARCH_LIMIT_REACHED, false, 0", "STOP_NOT_SERVED, true, 0"})
-    void onlyASearchCutShortByTheDeadlineIsATimeout(SearchStatus status, boolean pastDeadline, long timedOut) {
-        counters.ended(empty(status), QUICK, pastDeadline);
+    @CsvSource({"TIME_LIMIT, 1", "CALLER_GONE, 0"})
+    void onlyASearchCutShortByTheTimeLimitIsATimeout(Interruption interruption, long timedOut) {
+        counters.ended(new SearchOutcome.Answered(
+                SearchResult.interrupted(interruption, List.of(), Optional.empty())), QUICK);
 
         assertThat(counters.drain().timedOut()).isEqualTo(timedOut);
     }
@@ -74,7 +75,8 @@ class SearchCountersTest {
             JourneyCard repeated = new JourneyCard(card.journey(), List.of(card.journey(), card.journey()));
 
             counters.ended(new SearchOutcome.Answered(new SearchResult(SearchStatus.OK, List.of(card, repeated),
-                    List.of(), found.snapshotTime(), true, found.searched())), QUICK, true);
+                    List.of(), found.snapshotTime(), true, found.searched(),
+                    Optional.of(Interruption.TIME_LIMIT))), QUICK);
 
             SearchTotals totals = counters.drain();
             assertThat(totals.scheduleLegs()).isEqualTo(4);

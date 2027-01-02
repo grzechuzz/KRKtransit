@@ -11,7 +11,6 @@ import io.grpc.inprocess.InProcessServerBuilder;
 import io.grpc.stub.MetadataUtils;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import pl.krktransit.journeyplanner.application.search.SearchBudget;
@@ -22,7 +21,7 @@ import pl.krktransit.journeyplanner.contracts.v1.Endpoint;
 import pl.krktransit.journeyplanner.contracts.v1.JourneyPlannerServiceGrpc;
 import pl.krktransit.journeyplanner.contracts.v1.SearchJourneysRequest;
 import pl.krktransit.journeyplanner.domain.routing.TransferPolicy;
-import pl.krktransit.journeyplanner.support.MutableClock;
+import pl.krktransit.journeyplanner.support.MutableNanoTime;
 
 final class PlannerServer implements AutoCloseable {
     static final String TOKEN = "planner-test-token";
@@ -32,7 +31,7 @@ final class PlannerServer implements AutoCloseable {
     private final ManagedChannel channel;
 
     PlannerServer(BiFunction<SearchRequest, SearchBudget, SearchResult> search, ServerInterceptor... around) {
-        pool = new SearchPool(search, new MutableClock(Instant.parse("2027-01-12T11:00:00Z")));
+        pool = new SearchPool(search, new MutableNanoTime());
         String name = InProcessServerBuilder.generateName();
         try {
             server = InProcessServerBuilder.forName(name).addService(ServerInterceptors.intercept(

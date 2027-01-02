@@ -84,9 +84,9 @@ public final class PostgresScheduleReader implements ScheduleReader {
             + "ON s.version_key = st.version_key AND s.stop_id = st.stop_id "
             + "WHERE st.version_key = ? AND st.trip_id = ? ORDER BY st.stop_sequence";
     private static final String SHAPE_POINTS_SQL = "SELECT p.shape_pt_lat, p.shape_pt_lon, p.shape_pt_sequence "
-            + "FROM gtfs_schedule.schedule_versions v JOIN gtfs_schedule.shape_points p "
-            + "ON p.version_key = v.version_key WHERE " + AVAILABLE_VERSION
-            + " AND p.shape_id = ? ORDER BY p.shape_pt_sequence, p.point_key";
+            + "FROM gtfs_schedule.shape_points p WHERE p.version_key = ANY (ARRAY("
+            + "SELECT v.version_key FROM gtfs_schedule.schedule_versions v WHERE " + AVAILABLE_VERSION
+            + ")) AND p.shape_id = ? ORDER BY p.shape_pt_sequence, p.point_key";
     private static final String AVAILABLE_HASH_SQL = "SELECT 1 FROM gtfs_schedule.schedule_versions v "
             + "JOIN gtfs_schedule.feeds f ON f.feed_key = v.feed_key WHERE " + AVAILABLE_VERSION
             + " AND starts_with(?, f.city_id || ':' || f.source_id || ':') LIMIT 1";

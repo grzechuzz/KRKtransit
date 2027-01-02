@@ -62,12 +62,14 @@ record SnapshotSearch(TimetableSnapshot snapshot, SearchRequest request, SearchR
     private SearchResult searchSlices(EndpointStops stops) {
         List<Instant> slices = range.slicesStartingBy(lastDay());
         List<Journey> found = new ArrayList<>();
-        int searched = 0;
-        while (searched < slices.size() && !budget.isSpent()) {
+        for (int searched = 0; searched < slices.size(); searched++) {
+            Optional<Interruption> interruption = budget.interruption();
+            if (interruption.isPresent()) {
+                return result(found, searched, interruption);
+            }
             found.addAll(searchSlice(stops, slices.get(searched)));
-            searched++;
         }
-        return result(found, searched, searched < slices.size());
+        return result(found, slices.size(), Optional.empty());
     }
 
     private List<Journey> searchSlice(EndpointStops stops, Instant moment) {
@@ -77,10 +79,10 @@ record SnapshotSearch(TimetableSnapshot snapshot, SearchRequest request, SearchR
                 request.maximumTransfers(), policy.maximumJourney());
     }
 
-    private SearchResult result(List<Journey> found, int searched, boolean interrupted) {
+    private SearchResult result(List<Journey> found, int searched, Optional<Interruption> interruption) {
         List<JourneyCard> proposals = cards.of(found, request.preference(), request.mode());
-        return new SearchResult(status(proposals, interrupted), proposals, notices.all(), notices.snapshotTime(),
-                !range.isCompleteAfter(searched), range.covering(searched));
+        return new SearchResult(status(proposals, interruption.isPresent()), proposals, notices.all(),
+                notices.snapshotTime(), !range.isCompleteAfter(searched), range.covering(searched), interruption);
     }
 
     private static SearchStatus status(List<JourneyCard> proposals, boolean interrupted) {

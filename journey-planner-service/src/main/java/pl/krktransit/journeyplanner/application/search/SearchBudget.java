@@ -1,23 +1,29 @@
 package pl.krktransit.journeyplanner.application.search;
 
-import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
 
-public record SearchBudget(Clock clock, Instant deadline, BooleanSupplier callerGone) {
+public record SearchBudget(LongSupplier nanoTime, long deadline, BooleanSupplier callerGone) {
     public SearchBudget {
-        Objects.requireNonNull(clock, "clock");
-        Objects.requireNonNull(deadline, "deadline");
+        Objects.requireNonNull(nanoTime, "nanoTime");
         Objects.requireNonNull(callerGone, "callerGone");
     }
 
-    public static SearchBudget startingNow(Clock clock, Duration allowed, BooleanSupplier callerGone) {
-        return new SearchBudget(clock, clock.instant().plus(allowed), callerGone);
+    public static SearchBudget startingNow(LongSupplier nanoTime, Duration allowed, BooleanSupplier callerGone) {
+        return new SearchBudget(nanoTime, nanoTime.getAsLong() + allowed.toNanos(), callerGone);
     }
 
-    public boolean isSpent() {
-        return callerGone.getAsBoolean() || !clock.instant().isBefore(deadline);
+    public Optional<Interruption> interruption() {
+        if (callerGone.getAsBoolean()) {
+            return Optional.of(Interruption.CALLER_GONE);
+        }
+        return isPastDeadline() ? Optional.of(Interruption.TIME_LIMIT) : Optional.empty();
+    }
+
+    private boolean isPastDeadline() {
+        return nanoTime.getAsLong() - deadline >= 0;
     }
 }
