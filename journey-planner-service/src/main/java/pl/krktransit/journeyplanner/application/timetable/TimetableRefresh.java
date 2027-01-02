@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import pl.krktransit.journeyplanner.application.port.ListedVersion;
@@ -18,16 +19,19 @@ public final class TimetableRefresh {
     private final RejectedVersions rejected = new RejectedVersions();
     private final FeedLoader loader;
     private final SnapshotBuilder builder;
+    private final Consumer<TimetableSnapshot> warmUp;
     private final CurrentTimetable current;
     private final RefreshHistory history;
     private final Clock clock;
 
     public TimetableRefresh(List<FeedId> feeds, TimetableSource source, TimetableLimits limits,
-                            SnapshotBuilder builder, CurrentTimetable current, RefreshHistory history, Clock clock) {
+                            SnapshotBuilder builder, Consumer<TimetableSnapshot> warmUp, CurrentTimetable current,
+                            RefreshHistory history, Clock clock) {
         this.source = source;
         this.choice = new VersionChoice(feeds);
         this.loader = new FeedLoader(source, limits, rejected);
         this.builder = builder;
+        this.warmUp = warmUp;
         this.current = current;
         this.history = history;
         this.clock = clock;
@@ -63,8 +67,16 @@ public final class TimetableRefresh {
             return true;
         }
         Optional<TimetableSnapshot> built = attempt(RefreshStage.BUILDING, () -> builder.build(next));
+        built.ifPresent(this::warm);
         built.ifPresent(this::publish);
         return built.isPresent();
+    }
+
+    private void warm(TimetableSnapshot snapshot) {
+        attempt(RefreshStage.WARMING, () -> {
+            warmUp.accept(snapshot);
+            return snapshot;
+        });
     }
 
     private void publish(TimetableSnapshot snapshot) {

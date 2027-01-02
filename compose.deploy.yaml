@@ -42,3 +42,8 @@ services:
     build: !reset null
     pull_policy: never
     logging: *application-logging
+  journey-planner:
+    image: ${JOURNEY_PLANNER_IMAGE:?release.env required}
+    build: !reset null
+    pull_policy: never
+    logging: *application-logging

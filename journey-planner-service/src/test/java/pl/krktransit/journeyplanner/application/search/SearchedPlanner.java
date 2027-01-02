@@ -56,7 +56,7 @@ final class SearchedPlanner implements AutoCloseable {
             new GrpcTimetableSource(schedule.channel(), ""), TimetableLimits.STANDARD,
             new SnapshotBuilder((timetable, minimum) -> new ObservedView(
                     new RaptorJourneyRouter().build(timetable, minimum)), TransferPolicy.STANDARD, clock),
-            current, new RefreshHistory(), clock);
+            _ -> { }, current, new RefreshHistory(), clock);
     private final JourneySearch search =
             new JourneySearch(FEEDS, current, RoutingPolicy.STANDARD, TransferPolicy.STANDARD, clock);
 

@@ -28,7 +28,7 @@ final class PlannerFixture implements AutoCloseable {
     final RefreshHistory history = new RefreshHistory();
     final TimetableRefresh refresh = new TimetableRefresh(FEEDS, new GrpcTimetableSource(schedule.channel(), ""),
             TimetableLimits.STANDARD, new SnapshotBuilder(new RaptorJourneyRouter(), TransferPolicy.STANDARD, clock),
-            current, history, clock);
+            _ -> { }, current, history, clock);
 
     void publish(VersionId version, int first, int last) {
         SyntheticTimetable timetable = new SyntheticTimetable().in(version);

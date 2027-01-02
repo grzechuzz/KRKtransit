@@ -37,7 +37,9 @@ class ObservabilityConfigTests(unittest.TestCase):
         states = {rule['title']: rule['noDataState'] for rule in alert_rules()}
         self.assertEqual('Alerting', states['Alloy sends no data'])
         self.assertEqual('Alerting', states['Backup check not OK'])
-        for service in ('schedule', 'stop-events', 'live-vehicles', 'ingestion', 'prediction', 'public-api'):
+        self.assertEqual('Alerting', states['Planner timetable outdated'])
+        for service in ('schedule', 'stop-events', 'live-vehicles', 'ingestion', 'prediction', 'journey-planner',
+                        'public-api'):
             self.assertEqual('Alerting', states[f'{service} stopped reporting'])
 
     def test_ops_files_hold_no_account_identifiers(self):

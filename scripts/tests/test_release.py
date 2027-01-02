@@ -68,7 +68,7 @@ class ImageInputsTest(unittest.TestCase):
 
     def test_schedule_contract_rebuilds_all_consumers(self):
         self.assert_changes('schedule-contracts/src/main/proto/fixture.proto',
-                            {'schedule', 'stop-events', 'public-api'})
+                            {'schedule', 'stop-events', 'public-api', 'journey-planner'})
 
     def test_stop_contract_rebuilds_python_and_java_consumers(self):
         self.assert_changes('stop-events-contracts/src/main/proto/fixture.proto',
@@ -77,6 +77,9 @@ class ImageInputsTest(unittest.TestCase):
     def test_prediction_contract_rebuilds_api_and_prediction(self):
         self.assert_changes('prediction-contracts/src/main/proto/fixture.proto',
                             {'public-api', 'prediction'})
+
+    def test_planner_contract_rebuilds_the_planner(self):
+        self.assert_changes('journey-planner-contracts/src/main/proto/fixture.proto', {'journey-planner'})
 
     def test_schedule_core_only_rebuilds_schedule(self):
         self.assert_changes('schedule-core/src/main/fixture.txt', {'schedule'})
@@ -310,7 +313,7 @@ class RegistryTest(unittest.TestCase):
                 with patch.object(release, 'output') as output, patch('sys.stdout', new_callable=StringIO):
                     release.plan(epoch)
                 matrix = json.loads(output.call_args.args[1])['include']
-                self.assertEqual(len(matrix), 6)
+                self.assertEqual(len(matrix), 7)
                 for item in matrix:
                     args = dict(line.split('=', 1) for line in item['build_args'].splitlines())
                     self.assertEqual(args['IMAGE_REBUILD_EPOCH'], epoch)
@@ -410,11 +413,11 @@ class ManifestTest(unittest.TestCase):
                 'fingerprint': 'f' * 64, 'version': 'v1.2.3', 'commit': SHA,
             }))
 
-    def test_complete_manifest_contains_six_immutable_images_and_no_infrastructure(self):
+    def test_complete_manifest_contains_seven_immutable_images_and_no_infrastructure(self):
         output = self.root / 'release.env'
         release.manifest(self.root, output, root=self.root)
         values = dict(line.split('=', 1) for line in output.read_text().splitlines())
-        self.assertEqual(len(values), 10)
+        self.assertEqual(len(values), 11)
         self.assertEqual(values['RELEASE_FORMAT'], '2')
         self.assertEqual(values['RELEASE_RUNTIME_SHA256'], release.runtime_fingerprint(self.root))
         self.assertEqual(values['RELEASE_COMMIT'], SHA)
@@ -451,7 +454,7 @@ class ManifestTest(unittest.TestCase):
 
     def test_incomplete_release_is_rejected(self):
         (self.root / 'schedule/image-ref.json').unlink()
-        with self.assertRaisesRegex(ValueError, 'all six'):
+        with self.assertRaisesRegex(ValueError, 'all seven'):
             release.manifest(self.root, self.root / 'release.env')
 
     def test_duplicate_service_is_rejected(self):

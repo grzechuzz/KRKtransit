@@ -50,9 +50,10 @@ def dummy_value(name):
     return 'fixture'
 
 
-def resolved_compose(directory, *files, extra=()):
+def resolved_compose(directory, *files, extra=(), settings=()):
     environment = directory / 'fixture.env'
-    environment.write_text(''.join(f'{name}={dummy_value(name)}\n' for name in compose_variables()))
+    environment.write_text(''.join(f'{name}={dummy_value(name)}\n' for name in compose_variables())
+                           + ''.join(f'{line}\n' for line in settings))
     arguments = ['docker', 'compose', '--project-name', 'krktransit', '--project-directory', str(SCRIPTS.parent), '--env-file', str(environment)]
     for name in files:
         arguments += ['-f', str(SCRIPTS.parent / name)]
@@ -329,6 +330,80 @@ class ResolvedOverlayTests(unittest.TestCase):
             with self.subTest(service=service):
                 expected = 'journald' if service in APPLICATION_CONTAINERS else 'json-file'
                 self.assertEqual(expected, definition['logging']['driver'])
+
+
+    def services(self, *settings):
+        with tempfile.TemporaryDirectory() as name:
+            return json.loads(resolved_compose(Path(name), *self.BASE, 'compose.deploy.yaml',
+                                               extra=('--format', 'json'), settings=settings))['services']
+
+    def test_only_the_public_api_publishes_a_port_and_only_on_loopback(self):
+        published = {name: [port['host_ip'] for port in definition['ports']]
+                     for name, definition in self.services().items() if definition.get('ports')}
+        self.assertEqual({'public-api': ['127.0.0.1']}, published)
+
+    def test_planner_stays_on_the_internal_network_within_its_limits(self):
+        planner = self.services()['journey-planner']
+        self.assertEqual(['grpc'], list(planner['networks']))
+        self.assertEqual(str(1280 * 1024 ** 2), planner['mem_limit'])
+        self.assertEqual('45s', planner['stop_grace_period'])
+        self.assertGreater(planner['oom_score_adj'], 0)
+
+    def test_planner_switches_reach_containers_only_when_set(self):
+        switches = (('journey-planner', 'JOURNEY_PLANNER_FORECAST_MODE', 'SCHEDULE'),
+                    ('public-api', 'PUBLIC_API_PLANNER_ENABLED', 'false'))
+        unset, chosen = self.services(), self.services(*(f'{name}={value}' for _, name, value in switches))
+        for service, name, value in switches:
+            with self.subTest(name=name):
+                self.assertIsNone(unset[service]['environment'].get(name))
+                self.assertEqual(value, chosen[service]['environment'][name])
+
+
+class EnvironmentFileTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.file = Path(temporary.name) / '.env'
+        self.script = Path(temporary.name) / 'scripts' / 'generate-env.sh'
+        self.script.parent.mkdir()
+        shutil.copy(SCRIPTS / 'generate-env.sh', self.script)
+
+    def generate(self):
+        result = subprocess.run(['bash', str(self.script)], check=True, capture_output=True, text=True)
+        return result.stdout + result.stderr
+
+    def settings(self):
+        return dict(line.split('=', 1) for line in self.file.read_text().splitlines())
+
+    def test_every_required_secret_is_generated_and_listed_in_the_example(self):
+        required = set(re.findall(r'\$\{([A-Z0-9_]+):\?run scripts/generate-env\.sh\}',
+                                  (SCRIPTS.parent / 'compose.yaml').read_text()))
+        self.generate()
+        generated = self.settings()
+        example = [line.split('=', 1)[0] for line in (SCRIPTS.parent / '.env.example').read_text().splitlines()]
+        self.assertEqual(list(generated), example)
+        self.assertLessEqual(required, set(generated))
+        secrets = [generated[name] for name in required]
+        self.assertEqual(len(secrets), len(set(secrets)))
+        self.assertEqual(0o600, self.file.stat().st_mode & 0o777)
+
+    def test_only_missing_secrets_are_added_to_an_existing_file(self):
+        self.generate()
+        complete = self.settings()
+        kept = ''.join(f'{name}={value}\n' for name, value in complete.items()
+                       if name not in ('JOURNEY_PLANNER_GRPC_TOKEN', 'PUBLIC_API_PROFILE')).rstrip('\n')
+        self.file.write_text(kept)
+        output = self.generate()
+        updated = self.file.read_text()
+        token = self.settings()['JOURNEY_PLANNER_GRPC_TOKEN']
+        self.assertEqual(f'{kept}\nJOURNEY_PLANNER_GRPC_TOKEN={token}\n', updated)
+        self.assertRegex(token, '^[0-9a-f]{64}$')
+        self.assertIn('JOURNEY_PLANNER_GRPC_TOKEN', output)
+        for value in self.settings().values():
+            self.assertNotIn(value, output)
+        self.assertEqual(0o600, self.file.stat().st_mode & 0o777)
+        self.assertEqual('', self.generate())
+        self.assertEqual(updated, self.file.read_text())
 
 
 class DeploymentTests(unittest.TestCase):

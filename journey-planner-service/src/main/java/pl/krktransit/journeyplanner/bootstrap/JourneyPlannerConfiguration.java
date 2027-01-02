@@ -21,6 +21,7 @@ import pl.krktransit.journeyplanner.application.timetable.Readiness;
 import pl.krktransit.journeyplanner.application.timetable.RefreshHistory;
 import pl.krktransit.journeyplanner.application.timetable.SnapshotBuilder;
 import pl.krktransit.journeyplanner.application.timetable.TimetableRefresh;
+import pl.krktransit.journeyplanner.application.timetable.WarmUp;
 import pl.krktransit.journeyplanner.domain.routing.RoutingPolicy;
 import pl.krktransit.journeyplanner.domain.routing.TransferPolicy;
 
@@ -56,7 +57,8 @@ class JourneyPlannerConfiguration {
                                       JourneyRouter router, TransferPolicy transfers, CurrentTimetable current,
                                       RefreshHistory history, Clock clock) {
         return new TimetableRefresh(properties.feedIds(), source, properties.limits(),
-                new SnapshotBuilder(router, transfers, clock), current, history, clock);
+                new SnapshotBuilder(router, transfers, clock),
+                new WarmUp(RoutingPolicy.STANDARD, System::nanoTime)::run, current, history, clock);
     }
 
     @Bean(destroyMethod = "close")

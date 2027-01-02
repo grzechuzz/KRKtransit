@@ -4,6 +4,7 @@ import static pl.krktransit.journeyplanner.support.SyntheticTimetable.seconds;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import pl.krktransit.journeyplanner.adapter.outbound.schedule.GrpcTimetableSource;
 import pl.krktransit.journeyplanner.application.port.JourneyRouter;
@@ -26,9 +27,13 @@ final class RefreshedTimetable implements AutoCloseable {
     final TimetableRefresh refresh;
 
     RefreshedTimetable(JourneyRouter router) {
+        this(router, _ -> { });
+    }
+
+    RefreshedTimetable(JourneyRouter router, Consumer<TimetableSnapshot> warmUp) {
         refresh = new TimetableRefresh(FEEDS, new GrpcTimetableSource(schedule.channel(), ""),
-                TimetableLimits.STANDARD, new SnapshotBuilder(router, TransferPolicy.STANDARD, clock), current,
-                history, clock);
+                TimetableLimits.STANDARD, new SnapshotBuilder(router, TransferPolicy.STANDARD, clock), warmUp,
+                current, history, clock);
     }
 
     void publish(VersionId version, int first, int last, String... lines) {

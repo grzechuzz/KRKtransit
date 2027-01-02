@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
@@ -161,11 +162,15 @@ class JourneyPlannerServiceIT {
     void closingFinishesTheRunningSearchThenThePoolAndOnlyThenTheScheduleChannel() throws Exception {
         var searching = new CountDownLatch(1);
         var release = new CountDownLatch(1);
+        var warm = new AtomicBoolean();
         var planner = started(routerWith(stops -> {
-            searching.countDown();
-            awaitRelease(release);
+            if (warm.get()) {
+                searching.countDown();
+                awaitRelease(release);
+            }
         }));
         try (planner) {
+            warm.set(true);
             var running = planner.futureClient().searchJourneys(request("A", "C", at("12:00")));
             assertThat(searching.await(10, TimeUnit.SECONDS)).isTrue();
             var refreshing = planner.schedule.hold(call -> call.method() == Method.LIST);

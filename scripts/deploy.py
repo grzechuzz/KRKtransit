@@ -25,7 +25,7 @@ from release import SERVICES, TAG_PATTERN, DIGEST_PATTERN, RUNTIME_FILES, checke
 
 
 INFRASTRUCTURE = ('postgres', 'redis')
-ORDER = ('schedule', 'stop-events', 'live-vehicles', 'prediction', 'public-api', 'ingestion')
+ORDER = ('schedule', 'stop-events', 'live-vehicles', 'prediction', 'journey-planner', 'public-api', 'ingestion')
 MIGRATORS = {'schedule': 'schedule-migrate', 'stop-events': 'stop-events-migrate'}
 MAX_MANIFEST_BYTES = 16384
 HISTORY_SQL = """
@@ -299,7 +299,7 @@ class Deployment:
                                    health=state.get('Health', {}).get('Status'),
                                    restarts=container['RestartCount'], ports=container['NetworkSettings']['Ports'])
         if set(result) != set(SERVICES) | set(INFRASTRUCTURE):
-            raise RuntimeError('Expected all six applications, PostgreSQL and Redis in the configured project.')
+            raise RuntimeError('Expected all seven applications, PostgreSQL and Redis in the configured project.')
         return result
 
     def healthy(self, snapshot, services=None):
