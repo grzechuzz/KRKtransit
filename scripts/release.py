@@ -23,6 +23,7 @@ SERVICES = {
     'prediction': ('prediction-service', 'PREDICTION_IMAGE'),
     'live-vehicles': ('live-vehicles-service', 'LIVE_VEHICLES_IMAGE'),
     'ingestion': ('realtime-ingestion-service', 'INGESTION_IMAGE'),
+    'journey-planner': ('journey-planner-service', 'JOURNEY_PLANNER_IMAGE'),
 }
 NAMESPACE = {'m': 'http://maven.apache.org/POM/4.0.0'}
 TAG_PATTERN = r'v(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?'
@@ -382,7 +383,7 @@ def manifest(directory, destination, root=Path('.')):
         checked(item['fingerprint'], r'[a-f0-9]{64}', 'image input fingerprint')
         records[service] = item
     if records.keys() != SERVICES.keys():
-        raise ValueError('A release requires all six application images.')
+        raise ValueError('A release requires all seven application images.')
     lines = ['RELEASE_FORMAT=2', f'RELEASE_VERSION={version()}', f'RELEASE_COMMIT={commit()}',
              f'RELEASE_RUNTIME_SHA256={runtime_fingerprint(root)}']
     lines.extend(f'{key}={image(service)}@{records[service]["digest"]}'

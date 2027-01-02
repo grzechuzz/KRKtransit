@@ -671,6 +671,66 @@
           }
         },
         {
+          "uid": "krktransit-heartbeat-journey-planner",
+          "title": "journey-planner stopped reporting",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum(count_over_time({stream=\"container\", service=\"journey-planner\"} |~ \"event=[a-z_]+_health\" [5m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "lt",
+                      "params": [
+                        1
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "0s",
+          "annotations": {
+            "summary": "journey-planner has not logged a health summary for 5 minutes"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
           "uid": "krktransit-heartbeat-public-api",
           "title": "public-api stopped reporting",
           "condition": "C",
@@ -1348,6 +1408,139 @@
           "for": "5m",
           "annotations": {
             "summary": "{{ $labels.service }} has not consumed {{ $labels.source }} for over 5 minutes while its feed delivers new content"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-planner-timetable-outdated",
+          "title": "Planner timetable outdated",
+          "condition": "E",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "max by (feed) (last_over_time({stream=\"container\", service=\"journey-planner\"} |= \"event=planner_data_health \" | logfmt feed, schedule_age_s | unwrap schedule_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "B",
+                "expr": "max by (feed) (last_over_time({stream=\"container\", service=\"journey-planner\"} |= \"event=planner_data_health \" | logfmt feed, list_age_s | unwrap list_age_s | __error__=\"\" [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "D",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "D",
+                "type": "reduce",
+                "expression": "B",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "E",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "E",
+                "type": "math",
+                "expression": "$C > 7200 || $D > 7200"
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "{{ $labels.feed }}: the planner has missed a newer timetable or has not reached Schedule for over 2 hours"
+          },
+          "labels": {},
+          "isPaused": false,
+          "notification_settings": {
+            "receiver": "discord"
+          }
+        },
+        {
+          "uid": "krktransit-planner-timetable-not-ready",
+          "title": "Planner timetable not ready",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "${DS_LOKI}",
+              "model": {
+                "refId": "A",
+                "expr": "sum by (feed) (count_over_time({stream=\"container\", service=\"journey-planner\"} |= \"event=planner_data_health \" |= \" ready=false \" | logfmt feed [3m]))",
+                "queryType": "instant"
+              }
+            },
+            {
+              "refId": "B",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "B",
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last"
+              }
+            },
+            {
+              "refId": "C",
+              "datasourceUid": "__expr__",
+              "model": {
+                "refId": "C",
+                "type": "threshold",
+                "expression": "B",
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "annotations": {
+            "summary": "{{ $labels.feed }}: the planner has no timetable for today"
           },
           "labels": {},
           "isPaused": false,
