@@ -33,8 +33,10 @@ public final class JourneySearch {
         Optional<TimetableSnapshot> snapshot = current.snapshot();
         SearchRange range = new SearchRange(request.mode(), request.time(), policy);
         Notices notices = new Notices(feeds, snapshot, range.touchedDates(), range.dayOfNightTrips());
-        if (budget.isSpent()) {
-            return refused(SearchStatus.SEARCH_LIMIT_REACHED, notices);
+        Optional<Interruption> interruption = budget.interruption();
+        if (interruption.isPresent()) {
+            return SearchResult.interrupted(interruption.get(), notices.ofUnavailableTimetables(),
+                    notices.snapshotTime());
         }
         LocalDate today = ServiceDay.onLocalDateOf(clock.instant()).date();
         Optional<TimetableSnapshot> usable = snapshot.filter(loaded -> reaches(loaded, today));

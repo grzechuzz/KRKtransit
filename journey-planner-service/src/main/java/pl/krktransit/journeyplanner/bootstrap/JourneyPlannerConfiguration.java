@@ -69,7 +69,7 @@ class JourneyPlannerConfiguration {
     SearchPool searchPool(JourneyPlannerProperties properties, CurrentTimetable current, TransferPolicy transfers,
                           Clock clock) {
         var search = new JourneySearch(properties.feedIds(), current, RoutingPolicy.STANDARD, transfers, clock);
-        return new SearchPool(search::search, clock);
+        return new SearchPool(search::search, System::nanoTime);
     }
 
     @Bean

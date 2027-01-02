@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import pl.krktransit.journeyplanner.application.search.Notice;
+import pl.krktransit.journeyplanner.application.search.Interruption;
 import pl.krktransit.journeyplanner.application.search.SearchBudget;
 import pl.krktransit.journeyplanner.application.search.SearchPool;
 import pl.krktransit.journeyplanner.application.search.SearchRejected;
@@ -64,7 +65,7 @@ import pl.krktransit.journeyplanner.domain.timetable.TripFingerprint;
 import pl.krktransit.journeyplanner.domain.timetable.TripId;
 import pl.krktransit.journeyplanner.domain.timetable.TripTimes;
 import pl.krktransit.journeyplanner.domain.timetable.VersionId;
-import pl.krktransit.journeyplanner.support.MutableClock;
+import pl.krktransit.journeyplanner.support.MutableNanoTime;
 import pl.krktransit.journeyplanner.support.SyntheticTimetable;
 
 @Timeout(30)
@@ -89,7 +90,7 @@ class JourneyPlannerGrpcEndpointTest {
         var result = new SearchResult(SearchStatus.OK,
                 List.of(new pl.krktransit.journeyplanner.domain.ranking.JourneyCard(journey, List.of(later))),
                 List.of(new Notice(Notice.Type.CARRIER_TIMETABLE_UNAVAILABLE, TRAM, DAY)), Optional.of(BUILT), true,
-                Optional.of(new SearchedRange(FROM, TO)));
+                Optional.of(new SearchedRange(FROM, TO)), Optional.empty());
 
         SearchJourneysResponse response = answerTo(result);
 
@@ -129,7 +130,7 @@ class JourneyPlannerGrpcEndpointTest {
         var journey = new Journey(List.of(new Ride(trip, new ServiceDay(DAY), 0, 1)));
         var result = new SearchResult(SearchStatus.OK,
                 List.of(new pl.krktransit.journeyplanner.domain.ranking.JourneyCard(journey, List.of())), List.of(),
-                Optional.empty(), false, Optional.empty());
+                Optional.empty(), false, Optional.empty(), Optional.empty());
 
         SearchJourneysResponse response = answerTo(result);
 
@@ -158,7 +159,8 @@ class JourneyPlannerGrpcEndpointTest {
                 new Notice(Notice.Type.CARRIER_NOT_COVERED, TRAM, LocalDate.of(2027, 1, 13)));
 
         SearchJourneysResponse response = answerTo(
-                new SearchResult(status, List.of(), notices, Optional.of(BUILT), false, Optional.empty()));
+                new SearchResult(status, List.of(), notices, Optional.of(BUILT), false, Optional.empty(),
+                        Optional.empty()));
 
         assertThat(response.getStatus().name()).isEqualTo("SEARCH_STATUS_" + status.name());
         assertThat(response.getCardsList()).isEmpty();
@@ -239,9 +241,9 @@ class JourneyPlannerGrpcEndpointTest {
         call.cancelledAtOnce = true;
         try (var pool = new SearchPool((_, budget) -> {
             await(accepted);
-            spent.complete(budget.isSpent());
+            spent.complete(budget.interruption().isPresent());
             return limitReached();
-        }, new MutableClock(FROM))) {
+        }, new MutableNanoTime())) {
             new JourneyPlannerGrpcEndpoint(pool, TransferPolicy.STANDARD)
                     .searchJourneys(PlannerServer.request(), call);
             accepted.countDown();
@@ -285,7 +287,7 @@ class JourneyPlannerGrpcEndpointTest {
         call.brokenSend = new IllegalStateException(SECRET);
         Logger root = Logger.getLogger("");
         root.addHandler(log);
-        try (var pool = new SearchPool((_, _) -> limitReached(), new MutableClock(FROM))) {
+        try (var pool = new SearchPool((_, _) -> limitReached(), new MutableNanoTime())) {
             new JourneyPlannerGrpcEndpoint(pool, TransferPolicy.STANDARD)
                     .searchJourneys(PlannerServer.request(), call);
             pool.close();
@@ -313,7 +315,7 @@ class JourneyPlannerGrpcEndpointTest {
                 .mapToObj(_ -> new Notice(Notice.Type.CARRIER_TIMETABLE_UNAVAILABLE, TRAM, DAY)).toList();
 
         SearchJourneysResponse response = answerTo(new SearchResult(SearchStatus.OK, cards, notices,
-                Optional.of(BUILT), true, Optional.of(new SearchedRange(FROM, TO))));
+                Optional.of(BUILT), true, Optional.of(new SearchedRange(FROM, TO)), Optional.empty()));
 
         System.out.println("largest response bytes=" + response.getSerializedSize());
         assertThat(response.getCardsList()).hasSize(5).allSatisfy(card -> {
@@ -384,7 +386,7 @@ class JourneyPlannerGrpcEndpointTest {
 
     private static SearchResult limitReached() {
         return new SearchResult(SearchStatus.SEARCH_LIMIT_REACHED, List.of(), List.of(), Optional.empty(), true,
-                Optional.empty());
+                Optional.empty(), Optional.of(Interruption.TIME_LIMIT));
     }
 
     private static void assertFailure(Runnable call, Status.Code code, String errorCode) {
@@ -413,7 +415,7 @@ class JourneyPlannerGrpcEndpointTest {
 
     private static void awaitSpent(SearchBudget budget) {
         long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-        while (!budget.isSpent()) {
+        while (!budget.interruption().isPresent()) {
             if (System.nanoTime() > giveUp) {
                 throw new AssertionError("the caller was never reported gone");
             }

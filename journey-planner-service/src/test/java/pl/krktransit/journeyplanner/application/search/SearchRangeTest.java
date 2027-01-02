@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import pl.krktransit.journeyplanner.domain.routing.RoutingPolicy;
 import pl.krktransit.journeyplanner.domain.routing.SearchMode;
@@ -102,11 +103,27 @@ class SearchRangeTest {
         assertThat(result.incompleteRange()).isFalse();
     }
 
+    @ParameterizedTest
+    @ValueSource(longs = {-3600, 3600})
+    void changedSystemClockDoesNotAffectTheBudget(long seconds) {
+        planner.publishAll().refresh();
+        planner.afterSlice = () -> planner.clock.advance(Duration.ofSeconds(planner.slices.size() == 1 ? seconds : 0));
+
+        SearchResult whole = planner.search(request(DEPART_AT, "A", "B", at("13:00")));
+        planner.exhaustBudgetAfter(2);
+        SearchResult cut = planner.search(request(DEPART_AT, "A", "B", at("13:00")));
+
+        assertThat(whole.interruption()).isEmpty();
+        assertThat(whole.incompleteRange()).isFalse();
+        assertThat(cut.interruption()).contains(Interruption.TIME_LIMIT);
+        assertThat(planner.slices).hasSize(2);
+    }
+
     @Test
     void rangeIsAbsentWhenNoSliceWasSearched() {
         planner.publishAll().refresh();
         SearchBudget spentInTheQueue = planner.budget();
-        planner.clock.advance(SearchedPlanner.BUDGET);
+        planner.nanoTime.advance(SearchedPlanner.BUDGET);
 
         SearchResult late = planner.search(request(DEPART_AT, "A", "B", at("13:00")), spentInTheQueue);
         SearchResult unserved = planner.search(request(DEPART_AT, "IDLE", "B", at("13:00")));
@@ -123,9 +140,10 @@ class SearchRangeTest {
         planner.publishAll().refresh();
         planner.afterSlice = () -> planner.disconnected = planner.slices.size() == 3;
 
-        planner.search(request(DEPART_AT, "A", "B", at("8:00")));
+        SearchResult result = planner.search(request(DEPART_AT, "A", "B", at("8:00")));
 
         assertThat(planner.slices).hasSize(3);
+        assertThat(result.interruption()).contains(Interruption.CALLER_GONE);
     }
 
     @Test

@@ -21,11 +21,11 @@ final class SearchCounters {
         refusedAsBusy++;
     }
 
-    synchronized void ended(SearchOutcome outcome, Duration computed, boolean pastDeadline) {
+    synchronized void ended(SearchOutcome outcome, Duration computed) {
         switch (outcome) {
             case SearchOutcome.Answered answered -> {
                 countSearch(computed);
-                countResult(answered.result(), pastDeadline);
+                countResult(answered.result());
             }
             case SearchOutcome.Failed _ -> {
                 countSearch(computed);
@@ -58,9 +58,9 @@ final class SearchCounters {
         return computed.compareTo(Duration.ofMillis(millis)) <= 0;
     }
 
-    private void countResult(SearchResult result, boolean pastDeadline) {
+    private void countResult(SearchResult result) {
         withoutRoute += result.status() == SearchStatus.NO_CONNECTION_IN_RANGE ? 1 : 0;
-        timedOut += pastDeadline && result.incompleteRange() ? 1 : 0;
+        timedOut += result.interruption().filter(Interruption.TIME_LIMIT::equals).isPresent() ? 1 : 0;
         scheduleLegs += result.cards().stream().flatMap(SearchCounters::journeys)
                 .mapToLong(journey -> journey.rides().size()).sum();
     }

@@ -7,10 +7,12 @@ import java.util.Optional;
 import pl.krktransit.journeyplanner.domain.ranking.JourneyCard;
 
 public record SearchResult(SearchStatus status, List<JourneyCard> cards, List<Notice> notices,
-                           Optional<Instant> snapshotTime, boolean incompleteRange, Optional<SearchedRange> searched) {
+                           Optional<Instant> snapshotTime, boolean incompleteRange, Optional<SearchedRange> searched,
+                           Optional<Interruption> interruption) {
     public SearchResult {
         Objects.requireNonNull(snapshotTime, "snapshotTime");
         Objects.requireNonNull(searched, "searched");
+        Objects.requireNonNull(interruption, "interruption");
         cards = List.copyOf(cards);
         notices = List.copyOf(notices);
         if ((status == SearchStatus.OK) == cards.isEmpty()) {
@@ -19,7 +21,11 @@ public record SearchResult(SearchStatus status, List<JourneyCard> cards, List<No
     }
 
     static SearchResult withoutSearching(SearchStatus status, List<Notice> notices, Optional<Instant> snapshotTime) {
-        return new SearchResult(status, List.of(), notices, snapshotTime,
-                status == SearchStatus.SEARCH_LIMIT_REACHED, Optional.empty());
+        return new SearchResult(status, List.of(), notices, snapshotTime, false, Optional.empty(), Optional.empty());
+    }
+
+    static SearchResult interrupted(Interruption interruption, List<Notice> notices, Optional<Instant> snapshotTime) {
+        return new SearchResult(SearchStatus.SEARCH_LIMIT_REACHED, List.of(), notices, snapshotTime, true,
+                Optional.empty(), Optional.of(interruption));
     }
 }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static pl.krktransit.journeyplanner.application.search.SearchedPlanner.at;
 import static pl.krktransit.journeyplanner.application.search.SearchedPlanner.request;
 import static pl.krktransit.journeyplanner.domain.routing.SearchMode.DEPART_AT;
+import static pl.krktransit.journeyplanner.support.SyntheticTimetable.DAY;
 
 import java.time.Duration;
 import java.util.List;
@@ -42,7 +43,7 @@ class SearchPoolTest {
     private final AtomicBoolean callerGone = new AtomicBoolean();
     private final RecordedLog log = new RecordedLog();
     private BiFunction<SearchRequest, SearchBudget, SearchResult> tested = planner::search;
-    private final SearchPool pool = new SearchPool(this::compute, planner.clock);
+    private final SearchPool pool = new SearchPool(this::compute, planner.nanoTime);
 
     @BeforeEach
     void recordLog() {
@@ -118,12 +119,23 @@ class SearchPoolTest {
             throws InterruptedException {
         occupyBothThreads();
         pool.submit(TESTED, callerGone::get, replies::add);
-        planner.clock.advance(Duration.ofMillis(waitedMillis));
+        planner.nanoTime.advance(Duration.ofMillis(waitedMillis));
 
         release.countDown();
 
         assertThat(answer().status()).isEqualTo(status);
         assertThat(pool.drainLoad().totals().timedOut()).isEqualTo(timedOut);
+    }
+
+    @Test
+    void timetableEndingBeforeTheRangeIsNotATimeout() throws InterruptedException {
+        planner.exhaustBudgetAfter(3);
+
+        pool.submit(request(DEPART_AT, "A", "B", at(DAY.plusDays(13), "23:20")), callerGone::get, replies::add);
+
+        assertThat(answer().incompleteRange()).isTrue();
+        assertThat(planner.slices).hasSize(3);
+        assertThat(pool.drainLoad().totals().timedOut()).isZero();
     }
 
     @Test
